@@ -205,6 +205,24 @@ const recordings = [
     },
     "evidence": "https://www.hiramatsueri.com/release/discography-single",
     "verifiedAt": "2026-11-25T10:34:35.977Z"
+  },
+  {
+    "source": {
+      "id": 795691,
+      "name": "Yes-No",
+      "artists": ["オフコース"],
+      "album": "We are",
+      "durationMs": 275733
+    },
+    "target": {
+      "id": "6C7H84b6soUzdgXj52peoe",
+      "name": "Yes-No - アルバムヴァージョン",
+      "artists": ["Off Course"],
+      "album": "We are",
+      "durationMs": 275733
+    },
+    "evidence": "https://www.universal-music.co.jp/offcourse/products/toct-25642/",
+    "verifiedAt": "2026-11-30T01:18:00.295Z"
   }
 ]
 const clean = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim()

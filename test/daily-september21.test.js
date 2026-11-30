@@ -31,13 +31,39 @@ test('joined bilingual credits require corroborating recording evidence, not glo
 })
 
 test('joined bilingual corroboration works for new names and both directions, never mixed-script bands', () => {
-  for (const [a, b] of [['青空Seiwen', 'Seiwen'], ['Seiwen', '青空Seiwen'], ['Seiwen青空', 'Seiwen']]) {
+  for (const [a, b] of [
+    ['青空Seiwen', 'Seiwen'], ['Seiwen', '青空Seiwen'], ['Seiwen青空', 'Seiwen'],
+    ['青空Blue Garden', 'Blue Garden'], ['Blue Garden', 'Blue Garden青空'],
+  ]) {
     const s = song(1, 'A Special Song', [a], 'A Special Album', 200000)
     assert.equal(pickBestMatch(s, [track('t', s.name, [b], s.al.name, s.dt)])?.identityEvidence, 'joined-bilingual-credit')
   }
   for (const a of ['青空&Seiwen', '青空/Seiwen', '青空Seiwen合唱团', '青空AB']) {
     const s = song(1, 'A Special Song', [a], 'A Special Album', 200000)
     assert.equal(pickBestMatch(s, [track('t', s.name, ['Seiwen'], s.al.name, s.dt)]), null, a)
+  }
+})
+
+test('the joined multiword credit for 终曲 still requires the title, album, duration and one performer', async () => {
+  const source = song(2681797427, '终曲', ['时过夏末'], '未完', 511986)
+  const original = track('06sp35wLYUVMf9K9sF8nBx', '终曲', ['Summer Fades Away时过夏末'], '未完', 511986)
+  const sameTitle = track('2gA0tmtexnknXH6LVmUUe8', '終曲', ['紅螞蟻合唱團'], '紅螞蟻', 512960)
+  const diagnostics = {}
+  const hit = await findTrackMatch(source, async () => [sameTitle, original], diagnostics)
+  assert.equal(hit?.candidate.id, original.id)
+  assert.equal(hit.identityEvidence, 'joined-bilingual-credit')
+  assert.equal(diagnostics.catalogQueryCount, 1)
+  for (const wrong of [
+    sameTitle,
+    { ...original, name: '另一首歌' },
+    { ...original, album: { name: 'Another Release' } },
+    { ...original, duration_ms: 515000 },
+    { ...original, artists: [...original.artists, { name: 'Guest' }] },
+    { ...original, artists: [{ name: 'Other Artist with时过夏末' }] },
+    { ...original, is_playable: false },
+  ]) {
+    assert.equal(pickBestMatch(source, [wrong]), null, JSON.stringify(wrong))
+    assert.equal(pickAlternateVersion(source, [wrong]), null, JSON.stringify(wrong))
   }
 })
 

@@ -372,5 +372,42 @@
         "name": "一夜一代に夢見頃"
       }
     }
+  },
+  {
+    "source": {
+      "id": 795691,
+      "name": "Yes-No",
+      "ar": [
+        {
+          "name": "オフコース"
+        }
+      ],
+      "al": {
+        "name": "We are",
+        "tns": [
+          "We are"
+        ]
+      },
+      "dt": 275733,
+      "tns": [
+        "Yes-No"
+      ]
+    },
+    "candidate": {
+      "id": "6C7H84b6soUzdgXj52peoe",
+      "name": "Yes-No - アルバムヴァージョン",
+      "duration_ms": 275733,
+      "is_playable": true,
+      "artists": [
+        {
+          "id": "5YQX51PLEtKQAKnMFt5jnG",
+          "name": "Off Course"
+        }
+      ],
+      "album": {
+        "id": "4xfeMb2mB0God3yG9KcjmS",
+        "name": "We are"
+      }
+    }
   }
 ]

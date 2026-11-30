@@ -1,0 +1,890 @@
+[
+  {
+    "source": {
+      "id": 2038595258,
+      "name": "How's The Weather?",
+      "ar": [
+        {
+          "name": "aimi"
+        },
+        {
+          "name": "EMI MARIA"
+        },
+        {
+          "name": "Modesty Beats"
+        }
+      ],
+      "al": {
+        "name": "How's The Weather?",
+        "tns": [
+          "How's The Weather?"
+        ]
+      },
+      "dt": 227512,
+      "tns": [
+        "How's The Weather?"
+      ]
+    },
+    "candidate": {
+      "id": "2fDYeWXk5CZa5fDu55TXVR",
+      "name": "How's The Weather?",
+      "artists": [
+        {
+          "name": "aimi"
+        },
+        {
+          "name": "EMI MARIA"
+        },
+        {
+          "name": "Modesty Beats"
+        }
+      ],
+      "album": {
+        "name": "How's The Weather?"
+      },
+      "duration_ms": 227512,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 22817987,
+      "name": "SHYNESS BOY",
+      "ar": [
+        {
+          "name": "杏里"
+        }
+      ],
+      "al": {
+        "name": "Timely!!",
+        "tns": [
+          "Timely!!"
+        ]
+      },
+      "dt": 196666,
+      "tns": [
+        "SHYNESS BOY"
+      ]
+    },
+    "candidate": {
+      "id": "7KYzARBusZhyZ6jygZDmVr",
+      "name": "SHYNESS BOY",
+      "artists": [
+        {
+          "name": "Anri"
+        }
+      ],
+      "album": {
+        "name": "Timely!!"
+      },
+      "duration_ms": 196666,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 209108,
+      "name": "无底洞",
+      "ar": [
+        {
+          "name": "蔡健雅"
+        }
+      ],
+      "al": {
+        "name": "陌生人",
+        "tns": [
+          "陌生人"
+        ]
+      },
+      "dt": 242693,
+      "tns": [
+        "无底洞"
+      ]
+    },
+    "candidate": {
+      "id": "6vJ97QouNlvgs74MMhxdvw",
+      "name": "無底洞",
+      "artists": [
+        {
+          "name": "Tanya Chua"
+        }
+      ],
+      "album": {
+        "name": "陌生人"
+      },
+      "duration_ms": 242693,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 22782779,
+      "name": "For フルーツバスケット",
+      "ar": [
+        {
+          "name": "岡崎律子"
+        }
+      ],
+      "al": {
+        "name": "for RITZ",
+        "tns": [
+          "for RITZ"
+        ]
+      },
+      "dt": 262466,
+      "tns": [
+        "For フルーツバスケット",
+        "致水果篮子",
+        "TV动画《水果篮子》片头曲 ",
+        " TVアニメ「フルーツバスケット」OPテーマ"
+      ]
+    },
+    "candidate": {
+      "id": "5RMDwFwsiPhkq8I3YO25Pe",
+      "name": "For フルーツバスケット",
+      "artists": [
+        {
+          "name": "岡崎律子"
+        }
+      ],
+      "album": {
+        "name": "for RITZ"
+      },
+      "duration_ms": 262466,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 29567152,
+      "name": "うれし涙",
+      "ar": [
+        {
+          "name": "SPICY CHOCOLATE"
+        },
+        {
+          "name": "Che'Nelle"
+        },
+        {
+          "name": "MACO"
+        }
+      ],
+      "al": {
+        "name": "渋谷純愛物語",
+        "tns": [
+          "渋谷純愛物語"
+        ]
+      },
+      "dt": 309080,
+      "tns": [
+        "うれし涙",
+        "喜悦之泪"
+      ]
+    },
+    "candidate": {
+      "id": "1EUv0SPXVRZVrJQlekyYCm",
+      "name": "うれし涙",
+      "artists": [
+        {
+          "name": "SPICY CHOCOLATE"
+        },
+        {
+          "name": "Che'Nelle"
+        },
+        {
+          "name": "MACO"
+        }
+      ],
+      "album": {
+        "name": "渋谷純愛物語"
+      },
+      "duration_ms": 309013,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 2604907832,
+      "name": "Sunnyday,Holiday",
+      "ar": [
+        {
+          "name": "Satellite Lovers"
+        }
+      ],
+      "al": {
+        "name": "Sons of 1973",
+        "tns": [
+          "Sons of 1973"
+        ]
+      },
+      "dt": 285721,
+      "tns": [
+        "Sunnyday,Holiday"
+      ]
+    },
+    "candidate": {
+      "id": "4hDRRp2F9QdRYFu9ITOYMq",
+      "name": "Sunnyday,Holiday",
+      "artists": [
+        {
+          "name": "Satellite Lovers"
+        }
+      ],
+      "album": {
+        "name": "Sons of 1973"
+      },
+      "duration_ms": 285666,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 3336111051,
+      "name": "Waltz for Moon",
+      "ar": [
+        {
+          "name": "Hodge"
+        }
+      ],
+      "al": {
+        "name": "이 사랑 통역 되나요? (Soundtrack from the Netflix Series)",
+        "tns": [
+          "이 사랑 통역 되나요? (Soundtrack from the Netflix Series)",
+          "Can This Love Be Translated? (Soundtrack from the Netflix Series)"
+        ]
+      },
+      "dt": 239825,
+      "tns": [
+        "Waltz for Moon"
+      ]
+    },
+    "candidate": {
+      "id": "3XOwTnHD3WuPKA2sYlfWAl",
+      "name": "Waltz for Moon",
+      "artists": [
+        {
+          "name": "Hodge"
+        }
+      ],
+      "album": {
+        "name": "Can This Love Be Translated? (Soundtrack from the Netflix Series)"
+      },
+      "duration_ms": 239825,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 255589,
+      "name": "灰姑娘",
+      "ar": [
+        {
+          "name": "梁咏琪"
+        }
+      ],
+      "al": {
+        "name": "花火",
+        "tns": [
+          "花火"
+        ]
+      },
+      "dt": 212200,
+      "tns": [
+        "灰姑娘"
+      ]
+    },
+    "candidate": {
+      "id": "6VGlD9ot0bY1AeLqA5w0Ps",
+      "name": "灰姑娘",
+      "artists": [
+        {
+          "name": "Gigi Leung"
+        }
+      ],
+      "album": {
+        "name": "花火"
+      },
+      "duration_ms": 214200,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 22719725,
+      "name": "Sunrise to Sunset",
+      "ar": [
+        {
+          "name": "浅香唯"
+        }
+      ],
+      "al": {
+        "name": "Candid Girl",
+        "tns": [
+          "Candid Girl"
+        ]
+      },
+      "dt": 303626,
+      "tns": [
+        "Sunrise to Sunset"
+      ]
+    },
+    "candidate": {
+      "id": "6Lgj2pcRGWMQHXjGuH5wH7",
+      "name": "Sunrise to Sunset - 2015 Remaster",
+      "artists": [
+        {
+          "name": "浅香 唯"
+        }
+      ],
+      "album": {
+        "name": "Candid Girl (+3; 2015 Remaster)"
+      },
+      "duration_ms": 303586,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 2071559040,
+      "name": "and Forevermore",
+      "ar": [
+        {
+          "name": "DANIEL"
+        }
+      ],
+      "al": {
+        "name": "and Forevermore",
+        "tns": [
+          "and Forevermore"
+        ]
+      },
+      "dt": 183000,
+      "tns": [
+        "and Forevermore"
+      ]
+    },
+    "candidate": {
+      "id": "24JjU7mLnZRuvkJMFnLgzP",
+      "name": "and Forevermore",
+      "artists": [
+        {
+          "name": "DANIEL"
+        }
+      ],
+      "album": {
+        "name": "and Forevermore"
+      },
+      "duration_ms": 183000,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 2045920784,
+      "name": "Apple Pie",
+      "ar": [
+        {
+          "name": "Nyarons"
+        }
+      ],
+      "al": {
+        "name": "Apple Pie",
+        "tns": [
+          "Apple Pie"
+        ]
+      },
+      "dt": 182242,
+      "tns": [
+        "Apple Pie"
+      ]
+    },
+    "candidate": {
+      "id": "5xySGcBjhfjCamkxWRW1xB",
+      "name": "Apple Pie",
+      "artists": [
+        {
+          "name": "Nyarons"
+        }
+      ],
+      "album": {
+        "name": "Apple Pie"
+      },
+      "duration_ms": 182242,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 676224,
+      "name": "トキメキがいたくて _New Version",
+      "ar": [
+        {
+          "name": "伊藤智恵理"
+        }
+      ],
+      "al": {
+        "name": "Hello",
+        "tns": [
+          "Hello"
+        ]
+      },
+      "dt": 296000,
+      "tns": [
+        "トキメキがいたくて _New Version"
+      ]
+    },
+    "candidate": {
+      "id": "7I8er9elC1jNS1HX1lLDKX",
+      "name": "トキメキがいたくて",
+      "artists": [
+        {
+          "name": "伊藤 智恵理"
+        }
+      ],
+      "album": {
+        "name": "アイドル・ミラクルバイブルシリーズ　伊藤智恵理"
+      },
+      "duration_ms": 299453,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 135025,
+      "name": "轻熟女 27",
+      "ar": [
+        {
+          "name": "MC HotDog 热狗"
+        },
+        {
+          "name": "关彦淳"
+        }
+      ],
+      "al": {
+        "name": "贫民百万歌星",
+        "tns": [
+          "贫民百万歌星"
+        ]
+      },
+      "dt": 275320,
+      "tns": [
+        "轻熟女 27"
+      ]
+    },
+    "candidate": {
+      "id": "29sgXiafZq3bSkSGoafvli",
+      "name": "輕熟女27",
+      "artists": [
+        {
+          "name": "MC HotDog"
+        },
+        {
+          "name": "關彥淳"
+        }
+      ],
+      "album": {
+        "name": "貧民百萬歌星 2009-2012 Best Singles Collection"
+      },
+      "duration_ms": 275354,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 1399139817,
+      "name": "コンビニエンスボーイ",
+      "ar": [
+        {
+          "name": "HOTEL DONUTS"
+        },
+        {
+          "name": "TOSHIKI HAYASHI (%C)"
+        },
+        {
+          "name": "maco marets"
+        },
+        {
+          "name": "さとうもか"
+        },
+        {
+          "name": "山田大介"
+        }
+      ],
+      "al": {
+        "name": "コンビニエンスボーイ / インソムニアガール",
+        "tns": [
+          "コンビニエンスボーイ / インソムニアガール"
+        ]
+      },
+      "dt": 277553,
+      "tns": [
+        "コンビニエンスボーイ",
+        "便利店男孩"
+      ]
+    },
+    "candidate": {
+      "id": "6UvNwRWe8Ky4d3d13YVpQa",
+      "name": "コンビニエンスボーイ",
+      "artists": [
+        {
+          "name": "HOTEL DONUTS"
+        },
+        {
+          "name": "TOSHIKI HAYASHI(%C)"
+        },
+        {
+          "name": "maco marets"
+        },
+        {
+          "name": "satomoka"
+        },
+        {
+          "name": "山田大介"
+        }
+      ],
+      "album": {
+        "name": "コンビニエンスボーイ / インソムニアガール"
+      },
+      "duration_ms": 277553,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 3445643206,
+      "name": "Better Than Snow",
+      "ar": [
+        {
+          "name": "Norah Jones"
+        },
+        {
+          "name": "Laufey"
+        }
+      ],
+      "al": {
+        "name": "A Cozy Little Christmas",
+        "tns": [
+          "A Cozy Little Christmas"
+        ]
+      },
+      "dt": 166594,
+      "tns": [
+        "Better Than Snow"
+      ]
+    },
+    "candidate": {
+      "id": "1Rm16E3aZ8mBhKkLdr1qDW",
+      "name": "Better Than Snow",
+      "artists": [
+        {
+          "name": "Norah Jones"
+        },
+        {
+          "name": "Laufey"
+        }
+      ],
+      "album": {
+        "name": "A Cozy Little Christmas"
+      },
+      "duration_ms": 166594,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 22671917,
+      "name": "誕生日はマイナス1",
+      "ar": [
+        {
+          "name": "和田加奈子"
+        }
+      ],
+      "al": {
+        "name": "KANA",
+        "tns": [
+          "KANA"
+        ]
+      },
+      "dt": 227893,
+      "tns": [
+        "誕生日はマイナス1",
+        "生日是负一"
+      ]
+    },
+    "candidate": {
+      "id": "7aoAKpdbFqQmQO6WZU4ky0",
+      "name": "誕生日はマイナス1",
+      "artists": [
+        {
+          "name": "Kanako Wada"
+        }
+      ],
+      "album": {
+        "name": "KANA"
+      },
+      "duration_ms": 227893,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 255677,
+      "name": "为你我受冷风吹 (Live in Hong Kong/2011)",
+      "ar": [
+        {
+          "name": "林忆莲"
+        }
+      ],
+      "al": {
+        "name": "Sandy Lam Concert MMXI 演唱会",
+        "tns": [
+          "Sandy Lam Concert MMXI 演唱会"
+        ]
+      },
+      "dt": 260773,
+      "tns": [
+        "为你我受冷风吹 (Live in Hong Kong/2011)"
+      ]
+    },
+    "candidate": {
+      "id": "5CwegKIle8tGGr0Q00vybU",
+      "name": "為你我受冷風吹 - Live in Hong Kong/2011",
+      "artists": [
+        {
+          "name": "Sandy Lam"
+        }
+      ],
+      "album": {
+        "name": "Sandy Lam Concert Mmxi (Live in Hong Kong/ 2011)"
+      },
+      "duration_ms": 260773,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 2087632742,
+      "name": "シガレット feat. xea",
+      "ar": [
+        {
+          "name": "Anonymouz"
+        },
+        {
+          "name": "xea"
+        }
+      ],
+      "al": {
+        "name": "シガレット",
+        "tns": [
+          "シガレット",
+          "香烟"
+        ]
+      },
+      "dt": 166278,
+      "tns": [
+        "シガレット feat. xea",
+        "香烟"
+      ]
+    },
+    "candidate": {
+      "id": "0lgcczt1InYEkAaVgafnBT",
+      "name": "シガレット",
+      "artists": [
+        {
+          "name": "Anonymouz"
+        },
+        {
+          "name": "xea"
+        }
+      ],
+      "album": {
+        "name": "シガレット"
+      },
+      "duration_ms": 166226,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 2619799155,
+      "name": "Stay With Me",
+      "ar": [
+        {
+          "name": "Sam Smith"
+        },
+        {
+          "name": "宇多田ヒカル"
+        }
+      ],
+      "al": {
+        "name": "Stay With Me",
+        "tns": [
+          "Stay With Me"
+        ]
+      },
+      "dt": 172085,
+      "tns": [
+        "Stay With Me"
+      ]
+    },
+    "candidate": {
+      "id": "6KrGHvcXxhFi9O4z3NUrv9",
+      "name": "Stay With Me (feat. Hikaru Utada)",
+      "artists": [
+        {
+          "name": "Sam Smith"
+        },
+        {
+          "name": "Hikaru Utada"
+        }
+      ],
+      "album": {
+        "name": "Stay With Me (feat. Hikaru Utada)"
+      },
+      "duration_ms": 172085,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 504425858,
+      "name": "Gravity",
+      "ar": [
+        {
+          "name": "LUCKY TAPES"
+        }
+      ],
+      "al": {
+        "name": "Virtual Gravity",
+        "tns": [
+          "Virtual Gravity"
+        ]
+      },
+      "dt": 244266,
+      "tns": [
+        "Gravity"
+      ]
+    },
+    "candidate": {
+      "id": "35syp7OePNMquVb5kHv6KV",
+      "name": "Gravity",
+      "artists": [
+        {
+          "name": "LUCKY TAPES"
+        }
+      ],
+      "album": {
+        "name": "VIRTUAL GRAVITY"
+      },
+      "duration_ms": 241813,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 298924,
+      "name": "尾班车",
+      "ar": [
+        {
+          "name": "王菲"
+        }
+      ],
+      "al": {
+        "name": "阿菲正传",
+        "tns": [
+          "阿菲正传"
+        ]
+      },
+      "dt": 323800,
+      "tns": [
+        "尾班车"
+      ]
+    },
+    "candidate": {
+      "id": "7Jb238GUVZ1LwHcHVpLape",
+      "name": "尾班車",
+      "artists": [
+        {
+          "name": "Faye Wong"
+        }
+      ],
+      "album": {
+        "name": "阿菲正傳"
+      },
+      "duration_ms": 323800,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 2065281614,
+      "name": "風のたより",
+      "ar": [
+        {
+          "name": "tayori"
+        }
+      ],
+      "al": {
+        "name": "風のたより",
+        "tns": [
+          "風のたより",
+          "信风"
+        ]
+      },
+      "dt": 240346,
+      "tns": [
+        "風のたより",
+        "信风"
+      ]
+    },
+    "candidate": {
+      "id": "5GjbWWqypvqz4QOGM2Ftsi",
+      "name": "風のたより",
+      "artists": [
+        {
+          "name": "tayori"
+        }
+      ],
+      "album": {
+        "name": "風のたより"
+      },
+      "duration_ms": 240346,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 28828344,
+      "name": "もしも",
+      "ar": [
+        {
+          "name": "藤谷美紀"
+        }
+      ],
+      "al": {
+        "name": "In Season+3",
+        "tns": [
+          "In Season+3"
+        ]
+      },
+      "dt": 252533,
+      "tns": [
+        "もしも"
+      ]
+    },
+    "candidate": {
+      "id": "25UYQgTxnKwK0HTtDP3KCI",
+      "name": "もしも",
+      "artists": [
+        {
+          "name": "藤谷美紀"
+        }
+      ],
+      "album": {
+        "name": "In Season -MIKI FUJITANI THIRD ALBUM-"
+      },
+      "duration_ms": 252533,
+      "is_playable": true
+    }
+  }
+]

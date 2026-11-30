@@ -220,6 +220,9 @@ const ARTIST_ALIASES = new Map([
   ['小林未郁', ['Mika Kobayashi']],
   ['容祖儿', ['Joey Yung']],
   ['比莉', ['王雪娥']],
+  ['藤井風', ['Fujii Kaze']],
+  ['ぜったくん', ['ZETTAKUN']],
+  ['井上大輔', ['Daisuke Inoue']],
   ['河合奈保子', ['Naoko Kawai']],
   ['大橋純子', ['Junko Ohashi']],
   ['林哲司', ['Tetsuji Hayashi']],
@@ -493,8 +496,9 @@ function artistIdentityNames(value) {
 // identity. Scoring requires tight recording evidence and a single credit.
 function joinedBilingualParts(value) {
   const full = String(value || '').normalize('NFKC').trim()
-  const match = full.match(/^([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]{2,})([\p{Script=Latin}][\p{Script=Latin}\d]{2,})$/u) ||
-    full.match(/^([\p{Script=Latin}][\p{Script=Latin}\d]{2,})([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]{2,})$/u)
+  const match = full.match(/^([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]{2,})([\p{Script=Latin}][\p{Script=Latin}\d]{2,}(?: +[\p{Script=Latin}][\p{Script=Latin}\d]*)*)$/u) ||
+    full.match(/^([\p{Script=Latin}][\p{Script=Latin}\d]{2,}(?: +[\p{Script=Latin}][\p{Script=Latin}\d]*)*)([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]{2,})$/u)
+  if (match && /\b(?:feat|featuring|with)\b/i.test(full)) return []
   return match ? match.slice(1) : []
 }
 

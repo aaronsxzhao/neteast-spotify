@@ -82,6 +82,42 @@ test('the verified 比莉 credit recognizes 王雪娥 across releases without ac
  assert.equal(pickBestMatch({ ...source, id: 0, name: '傻瓜就是我', dt: 230000 },
   [{ ...original, id: 'second-song', name: '傻瓜就是我', duration_ms: 230000 }])?.candidate.id, 'second-song')
 })
+
+test('verified Japanese artist names recover recordings without accepting close covers or a guest-only match', async () => {
+ const source = (id, name, artists, album, dt) => ({
+  id, name, ar: artists.map(name => ({ name })), al: { name: album }, dt,
+ })
+ const track = (id, name, artists, album, duration_ms) => ({
+  id, name, artists: artists.map(name => ({ name })), album: { name: album }, duration_ms, is_playable: true,
+ })
+ const cases = [
+  {
+   song: source(2679492671, '真っ白', ['藤井風'], '真っ白', 297150),
+   original: track('57UKjaYzGB8yK4EQWAeksH', '真っ白', ['Fujii Kaze'], 'Pre: Prema', 296141),
+   wrong: track('1m0RfmsLgUUf0AB1zyObXc', '真っ白', ['yama'], '真っ白', 287166),
+  },
+  {
+   song: source(1487445030, 'Midnight Call', ['ぜったくん', 'kojikoji'], 'Midnight Call', 210341),
+   original: track('0SSpVQmVSKnvJEBIJaJq4k', 'Midnight Call', ['ZETTAKUN', 'kojikoji'], 'Midnight Call', 210341),
+   wrong: track('guest-only', 'Midnight Call', ['Other Artist', 'kojikoji'], 'Midnight Call', 210341),
+  },
+  {
+   song: source(26143209, 'I FEEL COKE', ['井上大輔'], 'CITY POP ~BMG FUNHOUSE edition', 239026),
+   original: track('4MZtQOlLmHtturyxriXnHH', 'I FEEL COKE', ['Daisuke Inoue'], 'BLUE', 239026),
+   wrong: track('22Ad3dJGblQxQMJS1Psqeb', 'I Feel Coke', ['DJ MEL'], 'NEW MELody', 236812),
+  },
+ ]
+ for (const { song, original, wrong } of cases) {
+  const diagnostics = {}
+  const hit = await findTrackMatch(song, async () => [wrong, original], diagnostics)
+  assert.equal(hit?.candidate.id, original.id, song.name)
+  assert.equal(diagnostics.catalogQueryCount, 1, song.name)
+  const unavailable = { ...original, is_playable: false }
+  assert.equal(pickBestMatch(song, [wrong, unavailable]), null, song.name)
+  assert.equal(pickAlternateVersion(song, [wrong, unavailable]), null, song.name)
+ }
+})
+
 test('transport diagnostics preserve safe error codes through backoff without secrets', async () => {
  let time=100000;const state={spotify:{}};const store={state,async update(fn){fn(state)}}
  const safety=new RequestSafety(store,{now:()=>time,sleep:async ms=>{time+=ms},minIntervalMs:8000})
