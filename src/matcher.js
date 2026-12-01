@@ -198,6 +198,7 @@ const DIFFERENT_RECORDINGS = new Map([
 const ARTIST_ALIASES = new Map([
   ['徐佳莹', ['LaLa Hsu']],
   ['王菲', ['Faye Wong']],
+  ['张国荣', ['Leslie Cheung']],
   ['鈴木真海子', ['Mamiko Suzuki']],
   ['笠原瑠斗', ['Ryuto Kasahara']],
   ['手嶌葵', ['Aoi Teshima']],
@@ -686,6 +687,28 @@ function sameTitleWithThemeUsage(source, target) {
     (right && !left && right === normalize(source)))
 }
 
+function liveMedleyTitle(value) {
+  const live = String(value || '').normalize('NFKC').trim()
+    .match(/^(.+?)\s*(?:\(\s*live\b\s*([^()]*)\)|[-–—]\s*live\b\s*([^()]*))$/iu)
+  if (!live) return null
+  const base = live[1].trim()
+  const named = base.match(/^([^:]+?\s+medley)(?:\s*:\s*(.+))?$/iu)
+  if (!named) return null
+  const tracks = named[2]?.split(/[+/、]/u).map(normalize) || []
+  if (named[2] && (tracks.length < 2 || tracks.some(track => !track) || new Set(tracks).size !== tracks.length)) return null
+  return { name: named[1], tracks, context: normalize(live[2] ?? live[3]) }
+}
+
+function sameMedleyAlbum(song, candidate) {
+  const target = normalize(candidate.album?.name)
+  if (!target) return false
+  const credits = [songArtists(song)[0], candidate.artists?.[0]?.name].map(normalize).filter(Boolean)
+  // Concert releases can prefix the verified performer's name to the album.
+  return songAlbumNames(song).map(normalize).some(source => source && (source === target ||
+    credits.some(credit => [`${credit}${source}`, `${credit} ${source}`].includes(target) ||
+      [`${credit}${target}`, `${credit} ${target}`].includes(source))))
+}
+
 const LANGUAGE_LABEL = /^(English|Japanese|Korean|Chinese|Mandarin|Cantonese)\s+(?:ver\.?|version|mix)$/i
 
 function languageEdition(value) {
@@ -725,7 +748,9 @@ function retrievalTitles(value) {
     .replace(/(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])\s+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/gu, '')
     .trim()
   const base = full.replace(/\s+[-–—]\s*.*(?:テーマ|theme\s+(?:of|from)|主題歌|主题曲|主題曲).*$/iu, '').trim()
-  return [...new Set([full, ...(base !== full && normalize(base).replace(/\s/g, '').length >= 4 ? [base] : []), original])]
+  const medley = liveMedleyTitle(full)
+  return [...new Set([...(medley?.tracks.length ? [medley.name] : []), full,
+    ...(base !== full && normalize(base).replace(/\s/g, '').length >= 4 ? [base] : []), original])]
 }
 
 function queryVariants(values) {
@@ -904,10 +929,23 @@ function evidence(song, candidate, options) {
     title = Math.max(title, 0.98)
   }
   const matchingCredits = completeRoster || (primaryMatch && songArtists(song).length === 1 && spotifyArtists.length === 1)
+  const sourceMedley = liveMedleyTitle(song.name)
+  const targetMedley = sourceMedley && liveMedleyTitle(candidate.name)
+  const sameNamedMedley = targetMedley && normalize(sourceMedley.name) === normalize(targetMedley.name)
+  const medleyConflict = Boolean(sameNamedMedley && (
+    (sourceMedley.context && targetMedley.context && sourceMedley.context !== targetMedley.context) ||
+    (sourceMedley.tracks.length && targetMedley.tracks.length &&
+      JSON.stringify(sourceMedley.tracks) !== JSON.stringify(targetMedley.tracks))
+  ))
   if (title < 1 && difference <= 250 && matchingCredits &&
     songAlbumNames(song).some(name => normalize(name) && normalize(name) === normalize(candidate.album?.name)) &&
     sameTitleWithThemeUsage(song.name, candidate.name)) {
     titleEvidence = 'corroborated-theme-usage'
+    title = 1
+  }
+  if (title < 1 && difference <= 250 && matchingCredits && sameNamedMedley && !medleyConflict &&
+    Boolean(sourceMedley.tracks.length) !== Boolean(targetMedley.tracks.length) && sameMedleyAlbum(song, candidate)) {
+    titleEvidence = 'corroborated-live-medley'
     title = 1
   }
   const learned = options?.manual === false ? null : reviewedCandidate(song, candidate)
@@ -934,7 +972,7 @@ function evidence(song, candidate, options) {
   const targetLanguage = languageEdition(candidate.name) || learned?.target.language || ''
   const versionMismatch = recordingKinds(song.name, songAlbum(song)) !== recordingKinds(candidate.name, candidate.album?.name) ||
     languageEdition(song.name) !== targetLanguage ||
-    directorEdition(song.name) !== directorEdition(candidate.name) || animeEdition(song.name) !== animeEdition(candidate.name) ||
+    directorEdition(song.name) !== directorEdition(candidate.name) || animeEdition(song.name) !== animeEdition(candidate.name) || medleyConflict ||
     Boolean(DIFFERENT_RECORDINGS.get(String(song.id))?.has(candidate.id))
   const sourceCredits = song.ar || song.artists || []
   const guestNames = sourceCredits.slice(1).flatMap(metadataNames)
@@ -966,7 +1004,7 @@ function evidence(song, candidate, options) {
     ...(title < 0.78 ? ['title'] : []),
     ...(artist < 0.85 && !crossLanguage ? ['artist-identity'] : []),
   ]
-  return { title, artist, primaryMatch, identityEvidence, titleEvidence, albumSimilarity: album, difference, crossLanguage, versionMismatch, creditConflict, castConflict, eligible, score, rejectionReasons }
+  return { title, artist, primaryMatch, identityEvidence, titleEvidence, albumSimilarity: album, difference, crossLanguage, versionMismatch, creditConflict, castConflict, medleyConflict, eligible, score, rejectionReasons }
 }
 
 function recordingKinds(name = '', album = '') {
@@ -1105,7 +1143,7 @@ export function pickAlternateVersion(song, candidates, { manual = true, artistMa
     .filter(candidate => titlePairs(song, candidate, { manual }, compositionTitle)
       .some(([left, right]) => normalize(left) && normalize(left) === normalize(right)))
     .map(candidate => ({ candidate, ...evidence(song, candidate, { manual, artistManual }) }))
-    .filter(match => !match.castConflict)
+    .filter(match => !match.castConflict && !match.medleyConflict)
     .sort((a, b) => Number(a.versionMismatch) - Number(b.versionMismatch) ||
       a.difference - b.difference || b.albumSimilarity - a.albumSimilarity ||
       String(a.candidate.id).localeCompare(String(b.candidate.id)))

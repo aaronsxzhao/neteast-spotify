@@ -145,7 +145,7 @@ test('all historical confirmed fixtures retain their IDs after the general chang
  const fs=await import('node:fs/promises')
  const directory=new URL('./fixtures/',import.meta.url)
  let count=0
- for(const file of (await fs.readdir(directory)).filter(f=>/^november\d+-confirmed\.json$/.test(f))) {
+ for(const file of (await fs.readdir(directory)).filter(f=>/-confirmed\.json$/.test(f))) {
   for(const {source,candidate} of JSON.parse(await fs.readFile(new URL(file,directory),'utf8'))) {
    assert.equal((pickBestMatch(source,[candidate])||pickAlternateVersion(source,[candidate]))?.candidate.id,candidate.id,`${file}: ${source.name}`)
    count++

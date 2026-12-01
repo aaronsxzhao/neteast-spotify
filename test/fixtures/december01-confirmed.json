@@ -1,0 +1,1042 @@
+[
+  {
+    "source": {
+      "id": 2680631339,
+      "name": "いとしのエリー",
+      "ar": [
+        {
+          "name": "サザンオールスターズ"
+        }
+      ],
+      "al": {
+        "name": "いとしのエリー",
+        "tns": [
+          "いとしのエリー"
+        ]
+      },
+      "dt": 266066,
+      "tns": [
+        "いとしのエリー",
+        "心爱的艾莉"
+      ]
+    },
+    "candidate": {
+      "id": "5f7nYDvM5Hj9cPJnbwZrre",
+      "name": "いとしのエリー",
+      "artists": [
+        {
+          "name": "サザンオールスターズ"
+        }
+      ],
+      "album": {
+        "name": "バラッド　'77～'82"
+      },
+      "duration_ms": 265373,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 3329690223,
+      "name": "bestie",
+      "ar": [
+        {
+          "name": "muque"
+        }
+      ],
+      "al": {
+        "name": "bestie",
+        "tns": [
+          "bestie"
+        ]
+      },
+      "dt": 259903,
+      "tns": [
+        "bestie"
+      ]
+    },
+    "candidate": {
+      "id": "3LlShzvjsM4nem8uADXWvn",
+      "name": "bestie",
+      "artists": [
+        {
+          "name": "muque"
+        }
+      ],
+      "album": {
+        "name": "bestie"
+      },
+      "duration_ms": 259903,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 28240418,
+      "name": "썸",
+      "ar": [
+        {
+          "name": "昭宥"
+        },
+        {
+          "name": "Junggigo"
+        },
+        {
+          "name": "lIlBOI"
+        }
+      ],
+      "al": {
+        "name": "썸",
+        "tns": [
+          "썸"
+        ]
+      },
+      "dt": 211374,
+      "tns": [
+        "썸",
+        "暧昧"
+      ]
+    },
+    "candidate": {
+      "id": "0g1AmSKokPboFrxmG1dxKx",
+      "name": "Some (feat. Lil Boi)",
+      "artists": [
+        {
+          "name": "SOYOU"
+        },
+        {
+          "name": "Junggigo"
+        },
+        {
+          "name": "lIlBOI"
+        }
+      ],
+      "album": {
+        "name": "Some"
+      },
+      "duration_ms": 211374,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 1318089295,
+      "name": "Babydoll",
+      "ar": [
+        {
+          "name": "Dominic Fike"
+        }
+      ],
+      "al": {
+        "name": "Don't Forget About Me",
+        "tns": [
+          "Don't Forget About Me"
+        ]
+      },
+      "dt": 98011,
+      "tns": [
+        "Babydoll"
+      ]
+    },
+    "candidate": {
+      "id": "1SocftHhtuqF7k83eUhHiz",
+      "name": "Babydoll",
+      "artists": [
+        {
+          "name": "Dominic Fike"
+        }
+      ],
+      "album": {
+        "name": "Don't Forget About Me, Demos"
+      },
+      "duration_ms": 97960,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 1305365761,
+      "name": "Sugao No Mamade",
+      "ar": [
+        {
+          "name": "大橋純子"
+        }
+      ],
+      "al": {
+        "name": "MAGICAL 大橋純子の世界 III",
+        "tns": [
+          "MAGICAL 大橋純子の世界 III"
+        ]
+      },
+      "dt": 339373,
+      "tns": [
+        "Sugao No Mamade"
+      ]
+    },
+    "candidate": {
+      "id": "3ovdM0CRMBI3dOXpbdAogB",
+      "name": "素顔のままで",
+      "artists": [
+        {
+          "name": "Junko Ohashi"
+        }
+      ],
+      "album": {
+        "name": "MAGICAL 大橋純子の世界 III"
+      },
+      "duration_ms": 339373,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 22763956,
+      "name": "世界中の誰よりきっと ～Album Verion～",
+      "ar": [
+        {
+          "name": "WANDS"
+        }
+      ],
+      "al": {
+        "name": "SINGLES COLLECTION+6",
+        "tns": [
+          "SINGLES COLLECTION+6"
+        ]
+      },
+      "dt": 266693,
+      "tns": [
+        "世界中の誰よりきっと ～Album Verion～",
+        "胜过世间任何人"
+      ]
+    },
+    "candidate": {
+      "id": "7vvdk7B2gYiwyyeTNxq9QV",
+      "name": "世界中の誰よりきっと [WANDS 第5期ver.]",
+      "artists": [
+        {
+          "name": "WANDS"
+        }
+      ],
+      "album": {
+        "name": "BURN THE SECRET"
+      },
+      "duration_ms": 240546,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 27867073,
+      "name": "연애의 조건 (LOVE OPTIONS)",
+      "ar": [
+        {
+          "name": "BESTie"
+        }
+      ],
+      "al": {
+        "name": "연애의 조건 (Love Options)",
+        "tns": [
+          "연애의 조건 (Love Options)",
+          "Love Options"
+        ]
+      },
+      "dt": 194118,
+      "tns": [
+        "연애의 조건 (LOVE OPTIONS)",
+        "Love Options"
+      ]
+    },
+    "candidate": {
+      "id": "63gCdrDtZlt1PMIGrzYEqt",
+      "name": "Love Options",
+      "artists": [
+        {
+          "name": "BESTie"
+        }
+      ],
+      "album": {
+        "name": "Love Options"
+      },
+      "duration_ms": 194066,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 256555,
+      "name": "寂寞流星群",
+      "ar": [
+        {
+          "name": "林忆莲"
+        }
+      ],
+      "al": {
+        "name": "2001莲",
+        "tns": [
+          "2001莲"
+        ]
+      },
+      "dt": 239960,
+      "tns": [
+        "寂寞流星群"
+      ]
+    },
+    "candidate": {
+      "id": "1CkG3aOMTrMZUI44Fvaoes",
+      "name": "寂寞流星群",
+      "artists": [
+        {
+          "name": "Sandy Lam"
+        }
+      ],
+      "album": {
+        "name": "2001 蓮"
+      },
+      "duration_ms": 239960,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 19827042,
+      "name": "Call You Tonight",
+      "ar": [
+        {
+          "name": "Whitney Houston"
+        }
+      ],
+      "al": {
+        "name": "I Look To You",
+        "tns": [
+          "I Look To You"
+        ]
+      },
+      "dt": 250066,
+      "tns": [
+        "Call You Tonight"
+      ]
+    },
+    "candidate": {
+      "id": "16U3RJaytxelZKAVWMAsH8",
+      "name": "Call You Tonight",
+      "artists": [
+        {
+          "name": "Whitney Houston"
+        }
+      ],
+      "album": {
+        "name": "I Look To You"
+      },
+      "duration_ms": 253076,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 642404,
+      "name": "意識 (戦後最大級ノ暴風雨圏内歌唱)",
+      "ar": [
+        {
+          "name": "椎名林檎"
+        }
+      ],
+      "al": {
+        "name": "茎(STEM)~大名遊ビ編~",
+        "tns": [
+          "茎(STEM)~大名遊ビ編~"
+        ]
+      },
+      "dt": 193724,
+      "tns": [
+        "意識 (戦後最大級ノ暴風雨圏内歌唱)",
+        "意识"
+      ]
+    },
+    "candidate": {
+      "id": "1IFhb2J6W5Y92gX4E2rGZL",
+      "name": "意識 - 戦後最大級ノ暴風雨圏内歌唱",
+      "artists": [
+        {
+          "name": "Sheena Ringo"
+        }
+      ],
+      "album": {
+        "name": "茎(STEM) ～大名遊ビ編～"
+      },
+      "duration_ms": 193666,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 584816,
+      "name": "私らしく",
+      "ar": [
+        {
+          "name": "岩崎宏美"
+        }
+      ],
+      "al": {
+        "name": "Me too",
+        "tns": [
+          "Me too",
+          "Me too"
+        ]
+      },
+      "dt": 270758,
+      "tns": [
+        "私らしく",
+        "如我"
+      ]
+    },
+    "candidate": {
+      "id": "4ftrkCSsRZudXRWDvc0OcD",
+      "name": "私らしく",
+      "artists": [
+        {
+          "name": "Hiromi Iwasaki"
+        }
+      ],
+      "album": {
+        "name": "Me too"
+      },
+      "duration_ms": 270758,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 417859225,
+      "name": "해볼래",
+      "ar": [
+        {
+          "name": "Sistar"
+        }
+      ],
+      "al": {
+        "name": "沒我愛(몰아애)",
+        "tns": [
+          "沒我愛(몰아애)"
+        ]
+      },
+      "dt": 188835,
+      "tns": [
+        "해볼래",
+        "试试看"
+      ]
+    },
+    "candidate": {
+      "id": "5gDxhjgpRoClBFrOcNGiEQ",
+      "name": "Say! Yes",
+      "artists": [
+        {
+          "name": "SISTAR"
+        }
+      ],
+      "album": {
+        "name": "INSANE LOVE"
+      },
+      "duration_ms": 188835,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 475277350,
+      "name": "一格格",
+      "ar": [
+        {
+          "name": "卫兰"
+        }
+      ],
+      "al": {
+        "name": "一格格",
+        "tns": [
+          "一格格"
+        ]
+      },
+      "dt": 248347,
+      "tns": [
+        "一格格"
+      ]
+    },
+    "candidate": {
+      "id": "5Hmldq1s1Ap8cSZBXpZquV",
+      "name": "一格格",
+      "artists": [
+        {
+          "name": "Janice Vidal"
+        }
+      ],
+      "album": {
+        "name": "一格格"
+      },
+      "duration_ms": 248347,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 21273749,
+      "name": "Dilemma",
+      "ar": [
+        {
+          "name": "Nelly"
+        },
+        {
+          "name": "Kelly Rowland"
+        }
+      ],
+      "al": {
+        "name": "Dilemma",
+        "tns": [
+          "Dilemma"
+        ]
+      },
+      "dt": 289066,
+      "tns": [
+        "Dilemma"
+      ]
+    },
+    "candidate": {
+      "id": "4jnnbYNySANk7DAiVUtAP9",
+      "name": "Dilemma",
+      "artists": [
+        {
+          "name": "Nelly"
+        },
+        {
+          "name": "Kelly Rowland"
+        }
+      ],
+      "album": {
+        "name": "Nellyville"
+      },
+      "duration_ms": 289066,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 29582939,
+      "name": "Merry Christmas",
+      "ar": [
+        {
+          "name": "伊藤智恵理"
+        }
+      ],
+      "al": {
+        "name": "アイドル・ミラクルバイブルシリーズ　伊藤智恵理",
+        "tns": [
+          "アイドル・ミラクルバイブルシリーズ　伊藤智恵理"
+        ]
+      },
+      "dt": 253654,
+      "tns": [
+        "Merry Christmas"
+      ]
+    },
+    "candidate": {
+      "id": "2ulPg292yYyQMHAMc5pbUh",
+      "name": "Merry Christmas",
+      "artists": [
+        {
+          "name": "伊藤 智恵理"
+        }
+      ],
+      "album": {
+        "name": "アイドル・ミラクルバイブルシリーズ　伊藤智恵理"
+      },
+      "duration_ms": 253600,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 28798666,
+      "name": "高層ビル",
+      "ar": [
+        {
+          "name": "NONA REEVES"
+        }
+      ],
+      "al": {
+        "name": "FOREVER FOREVER",
+        "tns": [
+          "FOREVER FOREVER"
+        ]
+      },
+      "dt": 339813,
+      "tns": [
+        "高層ビル",
+        "高楼"
+      ]
+    },
+    "candidate": {
+      "id": "12AOivvdPKyvFGuBFwZ01M",
+      "name": "高層ビル",
+      "artists": [
+        {
+          "name": "NONA REEVES"
+        }
+      ],
+      "album": {
+        "name": "FOREVER FOREVER"
+      },
+      "duration_ms": 339813,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 427595456,
+      "name": "우주를 줄게",
+      "ar": [
+        {
+          "name": "脸红的思春期"
+        }
+      ],
+      "al": {
+        "name": "Full Album RED PLANET",
+        "tns": [
+          "Full Album RED PLANET"
+        ]
+      },
+      "dt": 215120,
+      "tns": [
+        "우주를 줄게",
+        "给你宇宙"
+      ]
+    },
+    "candidate": {
+      "id": "15c7KZTrsCUxCQcOdUVELc",
+      "name": "Galaxy",
+      "artists": [
+        {
+          "name": "BOL4"
+        }
+      ],
+      "album": {
+        "name": "Full Album RED PLANET"
+      },
+      "duration_ms": 213853,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 22817988,
+      "name": "STAY BY ME",
+      "ar": [
+        {
+          "name": "杏里"
+        }
+      ],
+      "al": {
+        "name": "Timely!!",
+        "tns": [
+          "Timely!!"
+        ]
+      },
+      "dt": 217360,
+      "tns": [
+        "STAY BY ME"
+      ]
+    },
+    "candidate": {
+      "id": "3WxATUIaUWiMkcpil3OQYS",
+      "name": "STAY BY ME",
+      "artists": [
+        {
+          "name": "Anri"
+        }
+      ],
+      "album": {
+        "name": "Timely!!"
+      },
+      "duration_ms": 217360,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 1416378346,
+      "name": "아무노래",
+      "ar": [
+        {
+          "name": "Zico"
+        }
+      ],
+      "al": {
+        "name": "아무노래",
+        "tns": [
+          "아무노래",
+          "Any song"
+        ]
+      },
+      "dt": 227226,
+      "tns": [
+        "아무노래",
+        "随便一首"
+      ]
+    },
+    "candidate": {
+      "id": "1iIhGHzzrzqQfuNkFI2qAn",
+      "name": "Any song",
+      "artists": [
+        {
+          "name": "ZICO"
+        }
+      ],
+      "album": {
+        "name": "Any song"
+      },
+      "duration_ms": 227226,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 1300594652,
+      "name": "처음만 힘들지",
+      "ar": [
+        {
+          "name": "015B"
+        },
+        {
+          "name": "NAYUL"
+        }
+      ],
+      "al": {
+        "name": "The Legacy 02",
+        "tns": [
+          "The Legacy 02"
+        ]
+      },
+      "dt": 205859,
+      "tns": [
+        "처음만 힘들지",
+        "Hard to Start"
+      ]
+    },
+    "candidate": {
+      "id": "2MxlULOEyapHB4RBRd344M",
+      "name": "Hard to Start",
+      "artists": [
+        {
+          "name": "015B"
+        },
+        {
+          "name": "Nayul"
+        }
+      ],
+      "album": {
+        "name": "Hard to Start"
+      },
+      "duration_ms": 205859,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 28211122,
+      "name": "살만찌고",
+      "ar": [
+        {
+          "name": "4MINUTE"
+        }
+      ],
+      "al": {
+        "name": "살만찌고",
+        "tns": [
+          "살만찌고",
+          "只是长胖了"
+        ]
+      },
+      "dt": 195160,
+      "tns": [
+        "살만찌고",
+        "只是长胖了"
+      ]
+    },
+    "candidate": {
+      "id": "27vv3VL44hISup4d54HR51",
+      "name": "살만찌고",
+      "artists": [
+        {
+          "name": "4Minute"
+        }
+      ],
+      "album": {
+        "name": "살만찌고"
+      },
+      "duration_ms": 194440,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 28196629,
+      "name": "짧은 치마 (Miniskirt)",
+      "ar": [
+        {
+          "name": "AOA"
+        }
+      ],
+      "al": {
+        "name": "짧은 치마",
+        "tns": [
+          "짧은 치마",
+          "短裙"
+        ]
+      },
+      "dt": 179807,
+      "tns": [
+        "짧은 치마 (Miniskirt)",
+        "短裙"
+      ]
+    },
+    "candidate": {
+      "id": "6Yj8kVuVR3UPxx9r5eFEoV",
+      "name": "Miniskirt",
+      "artists": [
+        {
+          "name": "AOA"
+        }
+      ],
+      "album": {
+        "name": "MINISKIRT"
+      },
+      "duration_ms": 179808,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 1942576027,
+      "name": "One More Last Time",
+      "ar": [
+        {
+          "name": "Henry Young"
+        },
+        {
+          "name": "Ashley Alisha"
+        }
+      ],
+      "al": {
+        "name": "One More Last Time",
+        "tns": [
+          "One More Last Time"
+        ]
+      },
+      "dt": 129230,
+      "tns": [
+        "One More Last Time"
+      ]
+    },
+    "candidate": {
+      "id": "2EPQXOr3VLvDImQnoHOYO3",
+      "name": "One More Last Time",
+      "artists": [
+        {
+          "name": "Henry Young"
+        },
+        {
+          "name": "Ashley Alisha"
+        }
+      ],
+      "album": {
+        "name": "One More Last Time"
+      },
+      "duration_ms": 129229,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 28341188,
+      "name": "MR. CHU",
+      "ar": [
+        {
+          "name": "Apink"
+        }
+      ],
+      "al": {
+        "name": "Pink Blossom",
+        "tns": [
+          "Pink Blossom"
+        ]
+      },
+      "dt": 214750,
+      "tns": [
+        "MR. CHU"
+      ]
+    },
+    "candidate": {
+      "id": "6fT9eZYgSvhu9v8wzrZkdG",
+      "name": "Mr. Chu",
+      "artists": [
+        {
+          "name": "Apink"
+        }
+      ],
+      "album": {
+        "name": "Pink Blossom"
+      },
+      "duration_ms": 214750,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 491233901,
+      "name": "금요병",
+      "ar": [
+        {
+          "name": "Dalda"
+        }
+      ],
+      "al": {
+        "name": "금요병",
+        "tns": [
+          "금요병",
+          "周五病"
+        ]
+      },
+      "dt": 208793,
+      "tns": [
+        "금요병",
+        "周五病"
+      ]
+    },
+    "candidate": {
+      "id": "4h7cWN1SvevARfXqznXqT5",
+      "name": "Friday Blues",
+      "artists": [
+        {
+          "name": "Cream"
+        }
+      ],
+      "album": {
+        "name": "Friday Blues"
+      },
+      "duration_ms": 208740,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 27506041,
+      "name": "Falling U",
+      "ar": [
+        {
+          "name": "T-ara"
+        }
+      ],
+      "al": {
+        "name": "Breaking Heart (Repackage)",
+        "tns": [
+          "Breaking Heart (Repackage)",
+          "Breaking Heart"
+        ]
+      },
+      "dt": 210466,
+      "tns": [
+        "Falling U"
+      ]
+    },
+    "candidate": {
+      "id": "0ai64B68jOO3aDD0uLqbEt",
+      "name": "Falling U",
+      "artists": [
+        {
+          "name": "T-ARA"
+        }
+      ],
+      "album": {
+        "name": "Breaking Heart"
+      },
+      "duration_ms": 209790,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 533017594,
+      "name": "사랑을 했다 (LOVE SCENARIO)",
+      "ar": [
+        {
+          "name": "iKON"
+        }
+      ],
+      "al": {
+        "name": "Return",
+        "tns": [
+          "Return"
+        ]
+      },
+      "dt": 209648,
+      "tns": [
+        "사랑을 했다 (LOVE SCENARIO)",
+        "爱过"
+      ]
+    },
+    "candidate": {
+      "id": "3d3ELsqKlQ7WA0a10Isu3l",
+      "name": "LOVE SCENARIO",
+      "artists": [
+        {
+          "name": "iKON"
+        }
+      ],
+      "album": {
+        "name": "Return"
+      },
+      "duration_ms": 209648,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 28391219,
+      "name": "봄 사랑 벚꽃 말고",
+      "ar": [
+        {
+          "name": "High4"
+        },
+        {
+          "name": "IU"
+        }
+      ],
+      "al": {
+        "name": "봄 사랑 벚꽃 말고",
+        "tns": [
+          "봄 사랑 벚꽃 말고"
+        ]
+      },
+      "dt": 195180,
+      "tns": [
+        "봄 사랑 벚꽃 말고",
+        "除了春天 爱情和樱花",
+        "Not Spring, Love, or Cherry Blossoms"
+      ]
+    },
+    "candidate": {
+      "id": "1IdM9JrXYuMYiTdM983oH4",
+      "name": "Not Spring, Love, or Cherry Blossoms",
+      "artists": [
+        {
+          "name": "HIGH4"
+        },
+        {
+          "name": "IU"
+        }
+      ],
+      "album": {
+        "name": "Not Spring, Love, or Cherry Blossoms"
+      },
+      "duration_ms": 195265,
+      "is_playable": true
+    }
+  }
+]
