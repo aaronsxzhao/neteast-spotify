@@ -64,7 +64,7 @@ async function main() {
     lastSyncedDate: store.state.sync.lastSyncedDate })
   let run
   try { run = await runCloudSync(sync, {
-    force, recoveryOnly: process.env.RECOVERY_ONLY === 'true',
+    force, scheduledTrigger: process.env.GITHUB_EVENT_NAME === 'schedule', recoveryOnly: process.env.RECOVERY_ONLY === 'true',
     retryUnmatched: process.env.RETRY_UNMATCHED === 'true',
     retrySourceIds: (process.env.RETRY_SOURCE_IDS || '').split(',').map(id => id.trim()).filter(Boolean),
     onDecision: details => audit('policy-decision', details),

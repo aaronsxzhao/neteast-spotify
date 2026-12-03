@@ -84,6 +84,19 @@ function policyFixture(lastSyncedDate = '2026-09-09', timezone = 'Asia/Shanghai'
   return { calls, state, sync: { store: { state }, async run(options) { calls.push(options); return { matchedCount: 1 } } } }
 }
 
+test('a delayed morning schedule makes no provider calls before the next day’s 07:00 window', async () => {
+  const f = policyFixture('2026-12-02')
+  const options = { scheduledTrigger: true }
+  const overnight = await runCloudSync(f.sync, options, new Date('2026-12-02T18:02:38Z'))
+  assert.equal(overnight.reason, 'before-daily-window')
+  assert.deepEqual(f.calls, [])
+  assert.equal(f.state.sync.lastSyncedDate, '2026-12-02')
+
+  const morning = await runCloudSync(f.sync, options, new Date('2026-12-02T23:00:00Z'))
+  assert.equal(morning.matchedCount, 1)
+  assert.deepEqual(f.calls, [{ scheduled: true, requireExistingPlaylist: true, rejectEmptyMatches: true }])
+})
+
 test('expected safety pause has an explicit pending result, not success or generic failure', async () => {
   const f = policyFixture()
   f.state.sync.checkpoint = { completed: 12 }
@@ -144,10 +157,12 @@ test('catch-up uses configured timezone and does not sync at local midnight', as
 
 test('expired cooldown may still recover before morning, while manual sync remains available', async () => {
   const now = new Date('2026-09-10T00:35:00+08:00')
-  const f = policyFixture()
-  f.state.spotify.retryAfterUntil = now.getTime()
-  await runCloudSync(f.sync, { recoveryOnly: true }, now)
-  assert.equal(f.calls[0].scheduled, false)
+  for (const options of [{ scheduledTrigger: true }, { recoveryOnly: true }]) {
+    const f = policyFixture()
+    f.state.spotify.retryAfterUntil = now.getTime()
+    await runCloudSync(f.sync, options, now)
+    assert.equal(f.calls[0].scheduled, false)
+  }
   const manual = policyFixture()
   await runCloudSync(manual.sync, {}, now)
   assert.equal(manual.calls.length, 1)

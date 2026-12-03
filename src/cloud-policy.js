@@ -1,9 +1,12 @@
 import { dateInTimezone, hourInTimezone } from './sync.js'
 import { classifySyncError } from './sync-errors.js'
 
-// Frequent recovery checks also catch a missed daily schedule after 07:00 local time.
-// They must not move the normal morning sync to midnight or repeat a success.
-export async function runCloudSync(sync, { force = false, recoveryOnly = false, retryUnmatched = false, retrySourceIds = [], onDecision = () => {} } = {}, now = new Date()) {
+// GitHub can deliver a morning schedule after midnight. Use the actual local
+// start time for both the morning jobs and their frequent catch-up checks.
+export async function runCloudSync(sync, {
+  force = false, scheduledTrigger = false, recoveryOnly = false,
+  retryUnmatched = false, retrySourceIds = [], onDecision = () => {},
+} = {}, now = new Date()) {
   const decision = details => { try { onDecision(details) } catch { /* Logging cannot affect policy. */ } }
   const skip = details => { decision({ result: 'skipped', ...details }); return { skipped: true, ...details } }
   const { spotify, settings, sync: status } = sync.store.state
@@ -19,7 +22,7 @@ export async function runCloudSync(sync, { force = false, recoveryOnly = false, 
   if (!force && !recoveryPending && status.lastSyncedDate === dateInTimezone(settings.timezone, now)) {
     return skip({ reason: 'already-synced' })
   }
-  if (recoveryOnly && !recoveryPending && hourInTimezone(settings.timezone, now) < 7) {
+  if ((scheduledTrigger || recoveryOnly) && !force && !recoveryPending && hourInTimezone(settings.timezone, now) < 7) {
     return skip({ reason: 'before-daily-window' })
   }
   // A failed forced update may follow a successful sync on the same day.
