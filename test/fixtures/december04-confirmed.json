@@ -1,0 +1,782 @@
+[
+  {
+    "source": {
+      "id": 22711358,
+      "name": "Kiss Kiss Kiss",
+      "ar": [
+        {
+          "name": "BENI"
+        }
+      ],
+      "al": {
+        "name": "MTV UNplugged"
+      },
+      "dt": 177500
+    },
+    "candidate": {
+      "id": "6PZfBzxhziXf6cLaN4qOfr",
+      "name": "Kiss Kiss Kiss - Live At Billboard Live Tokyo / 2011",
+      "artists": [
+        {
+          "name": "BENI"
+        }
+      ],
+      "album": {
+        "name": "MTV Unplugged (Live At Billboard Live Tokyo / 2011)"
+      },
+      "duration_ms": 178693,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 2632144428,
+      "name": "Real Love",
+      "ar": [
+        {
+          "name": "TEN'S UNIQUE"
+        },
+        {
+          "name": "KAYA"
+        },
+        {
+          "name": "JAMS ONE"
+        },
+        {
+          "name": "BEAR B"
+        },
+        {
+          "name": "1LAW"
+        }
+      ],
+      "al": {
+        "name": "G.B.C CAMP 2020 in SAYO (2024 Remaster)"
+      },
+      "dt": 222309
+    },
+    "candidate": {
+      "id": "4XllWkCpLXLqgXEp67OTHg",
+      "name": "Real Love",
+      "artists": [
+        {
+          "name": "TEN's UNIQUE"
+        },
+        {
+          "name": "KAYA"
+        },
+        {
+          "name": "JAMS ONE"
+        },
+        {
+          "name": "BEAR.B"
+        },
+        {
+          "name": "1LAW"
+        }
+      ],
+      "album": {
+        "name": "G.B.C CAMP 2020 in SAYO (2024 Remaster)"
+      },
+      "duration_ms": 222309,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 28546494,
+      "name": "うたかたの恋",
+      "ar": [
+        {
+          "name": "原田知世"
+        }
+      ],
+      "al": {
+        "name": "noon moon"
+      },
+      "dt": 267040,
+      "tns": [
+        "如泡沫般的恋爱",
+        "如泡沫般的戀愛"
+      ]
+    },
+    "candidate": {
+      "id": "70c9RR3BlQflNs7VUUtFDX",
+      "name": "うたかたの恋",
+      "artists": [
+        {
+          "name": "Tomoyo Harada"
+        }
+      ],
+      "album": {
+        "name": "音楽と私"
+      },
+      "duration_ms": 272773,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 1306507575,
+      "name": "UMBRELLA",
+      "ar": [
+        {
+          "name": "THREE1989"
+        }
+      ],
+      "al": {
+        "name": "JET BLUE"
+      },
+      "dt": 240744
+    },
+    "candidate": {
+      "id": "3CXfh03zDQYTbuMVlZ3sMp",
+      "name": "UMBRELLA",
+      "artists": [
+        {
+          "name": "THREE1989"
+        }
+      ],
+      "album": {
+        "name": "JET BLUE"
+      },
+      "duration_ms": 240415,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 1977455491,
+      "name": "恋は最高（I'M IN LOVE）",
+      "ar": [
+        {
+          "name": "高村亜留"
+        }
+      ],
+      "al": {
+        "name": "ARU FIRST"
+      },
+      "dt": 266634,
+      "tns": [
+        "爱恋的感觉最棒"
+      ]
+    },
+    "candidate": {
+      "id": "72HHTV84sDLstsPE8LhdEd",
+      "name": "I'm In Love (Yoshizawa dynamite.jp Gimmick Edit)",
+      "artists": [
+        {
+          "name": "高村亜留"
+        }
+      ],
+      "album": {
+        "name": "I'm In Love -EP-"
+      },
+      "duration_ms": 294065,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 1937142156,
+      "name": "그걸로도 충분해요",
+      "ar": [
+        {
+          "name": "San E"
+        },
+        {
+          "name": "수안"
+        }
+      ],
+      "al": {
+        "name": "그걸로도 충분해요 (Feat. 수안) (웹툰 '죽음 대신 결혼' X San E)",
+        "tns": [
+          "Just stay with me (Feat. Swan) (Webtoon 'Marriage Or Death' X San E)"
+        ]
+      },
+      "dt": 195936,
+      "tns": [
+        "Just stay with me",
+        "Just stay with me (Feat. Swan)"
+      ]
+    },
+    "candidate": {
+      "id": "0gmZsfrT5vkZIYKReHTXa2",
+      "name": "Just stay with me (Feat. Swan)",
+      "artists": [
+        {
+          "name": "San E"
+        },
+        {
+          "name": "Swan"
+        }
+      ],
+      "album": {
+        "name": "Just stay with me (Feat. Swan) (Webtoon 'Marriage Or Death' X San E)"
+      },
+      "duration_ms": 195906,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 26335351,
+      "name": "夜了点",
+      "ar": [
+        {
+          "name": "陈慧娴"
+        }
+      ],
+      "al": {
+        "name": "你身边永是我"
+      },
+      "dt": 185760
+    },
+    "candidate": {
+      "id": "79dzoHaNcqKtDXglhNVAzZ",
+      "name": "夜了點",
+      "artists": [
+        {
+          "name": "Priscilla Chan"
+        }
+      ],
+      "album": {
+        "name": "你身邊永是我"
+      },
+      "duration_ms": 185760,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 3367552770,
+      "name": "mosi mosi?",
+      "ar": [
+        {
+          "name": "楽音"
+        }
+      ],
+      "al": {
+        "name": "mosi mosi?"
+      },
+      "dt": 163750,
+      "tns": [
+        "喂喂？"
+      ]
+    },
+    "candidate": {
+      "id": "71a38SWiDj57piMYxiUwqA",
+      "name": "mosi mosi?",
+      "artists": [
+        {
+          "name": "楽音"
+        }
+      ],
+      "album": {
+        "name": "mosi mosi?"
+      },
+      "duration_ms": 163750,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 2704535514,
+      "name": "分かっちゃいないね （feat.花隈千冬）",
+      "ar": [
+        {
+          "name": "monet"
+        },
+        {
+          "name": "花隈千冬"
+        }
+      ],
+      "al": {
+        "name": "分かっちゃいないね （feat.花隈千冬）"
+      },
+      "dt": 236000,
+      "tns": [
+        "根本不明白吧"
+      ]
+    },
+    "candidate": {
+      "id": "5gG8pCH1rwnRqPr4hOaOUm",
+      "name": "分かっちゃいないね",
+      "artists": [
+        {
+          "name": "monet"
+        }
+      ],
+      "album": {
+        "name": "分かっちゃいないね"
+      },
+      "duration_ms": 236000,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 29463115,
+      "name": "여리고 착해서",
+      "ar": [
+        {
+          "name": "영주"
+        }
+      ],
+      "al": {
+        "name": "여리고 착해서"
+      },
+      "dt": 201717,
+      "tns": [
+        "脆弱的善良"
+      ]
+    },
+    "candidate": {
+      "id": "2JfZ3krstEjQcdbsnFoz5r",
+      "name": "여리고 착해서",
+      "artists": [
+        {
+          "name": "Nam Young Joo"
+        }
+      ],
+      "album": {
+        "name": "여리고 착해서"
+      },
+      "duration_ms": 201717,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 3316725626,
+      "name": "東京を遊ぶ（游东京）",
+      "ar": [
+        {
+          "name": "EricJC"
+        }
+      ],
+      "al": {
+        "name": "東京を遊ぶ（游东京）"
+      },
+      "dt": 197028
+    },
+    "candidate": {
+      "id": "3No3XCXxO7CQYyHan6z9XL",
+      "name": "東京を遊ぶ (游东京)",
+      "artists": [
+        {
+          "name": "EricJC"
+        }
+      ],
+      "album": {
+        "name": "東京を遊ぶ"
+      },
+      "duration_ms": 197028,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 2066709609,
+      "name": "満ちていく体温",
+      "ar": [
+        {
+          "name": "BLU-SWING"
+        }
+      ],
+      "al": {
+        "name": "BLU-SWING 10th ANNIVERSARY BEST"
+      },
+      "dt": 220040,
+      "tns": [
+        "体温升高"
+      ]
+    },
+    "candidate": {
+      "id": "5KyhlyyCgQoL7eP7v1TehN",
+      "name": "満ちていく体温",
+      "artists": [
+        {
+          "name": "Blu-Swing"
+        }
+      ],
+      "album": {
+        "name": "BLU-SWING 10th ANNIVERSARY BEST"
+      },
+      "duration_ms": 220040,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 638353,
+      "name": "涙をたばねて",
+      "ar": [
+        {
+          "name": "小川範子"
+        }
+      ],
+      "al": {
+        "name": "ゴールデン☆ベスト 小川範子 －トーラス・シングル・コレクション－"
+      },
+      "dt": 253053,
+      "tns": [
+        "含着眼泪"
+      ]
+    },
+    "candidate": {
+      "id": "5Ym5hDQX32Ano97ndP0f7o",
+      "name": "涙をたばねて",
+      "artists": [
+        {
+          "name": "小川範子"
+        }
+      ],
+      "album": {
+        "name": "ゴールデン☆ベスト 小川範子 －トーラス・シングル・コレクション－"
+      },
+      "duration_ms": 253053,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 28923009,
+      "name": "공허해",
+      "ar": [
+        {
+          "name": "WINNER"
+        }
+      ],
+      "al": {
+        "name": "2014 S/S"
+      },
+      "dt": 220357,
+      "tns": [
+        "空虚",
+        "Empty"
+      ]
+    },
+    "candidate": {
+      "id": "3fpee3i4SccmOatcEMp8DH",
+      "name": "Empty (4 ver.)",
+      "artists": [
+        {
+          "name": "WINNER"
+        }
+      ],
+      "album": {
+        "name": "Remember"
+      },
+      "duration_ms": 220125,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 2082337928,
+      "name": "We Gotta Let Go",
+      "ar": [
+        {
+          "name": "Astels"
+        },
+        {
+          "name": "Renaud Palisseaux"
+        }
+      ],
+      "al": {
+        "name": "We Gotta Let Go"
+      },
+      "dt": 171495
+    },
+    "candidate": {
+      "id": "6jIeRubLvM2QcXMIWo6IeA",
+      "name": "We Gotta Let Go",
+      "artists": [
+        {
+          "name": "Astels"
+        },
+        {
+          "name": "Renaud Palisseaux"
+        }
+      ],
+      "album": {
+        "name": "We Gotta Let Go"
+      },
+      "duration_ms": 171495,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 667320,
+      "name": "Automatic",
+      "ar": [
+        {
+          "name": "宇多田ヒカル"
+        }
+      ],
+      "al": {
+        "name": "Automatic / Time Will Tell"
+      },
+      "dt": 312066
+    },
+    "candidate": {
+      "id": "3PDuPLArSTzKH2W2hKYjh0",
+      "name": "Automatic",
+      "artists": [
+        {
+          "name": "Hikaru Utada"
+        }
+      ],
+      "album": {
+        "name": "Automatic / time will tell"
+      },
+      "duration_ms": 312066,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 1942019635,
+      "name": "letter",
+      "ar": [
+        {
+          "name": "mamerico"
+        }
+      ],
+      "al": {
+        "name": "homemade"
+      },
+      "dt": 244243
+    },
+    "candidate": {
+      "id": "2NiJTnh3q4TSuJwic1AsjX",
+      "name": "letter",
+      "artists": [
+        {
+          "name": "mamerico"
+        }
+      ],
+      "album": {
+        "name": "homemade"
+      },
+      "duration_ms": 244243,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 5366621,
+      "name": "Cafe",
+      "ar": [
+        {
+          "name": "BIGBANG"
+        }
+      ],
+      "al": {
+        "name": "빅뱅 미니앨범 4집",
+        "tns": [
+          "BIGBANG 迷你专辑 4辑"
+        ]
+      },
+      "dt": 219946
+    },
+    "candidate": {
+      "id": "4mm23jt7cimDkeHu1VcS2v",
+      "name": "Cafe",
+      "artists": [
+        {
+          "name": "BIGBANG"
+        }
+      ],
+      "album": {
+        "name": "Tonight"
+      },
+      "duration_ms": 219946,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 1937070,
+      "name": "I Just Called to Say I Love You",
+      "ar": [
+        {
+          "name": "Stevie Wonder"
+        }
+      ],
+      "al": {
+        "name": "Number Ones"
+      },
+      "dt": 260667
+    },
+    "candidate": {
+      "id": "5WV5TvXnhGNd5eysAIdM2Q",
+      "name": "I Just Called To Say I Love You",
+      "artists": [
+        {
+          "name": "Stevie Wonder"
+        }
+      ],
+      "album": {
+        "name": "Number 1's"
+      },
+      "duration_ms": 260613,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 2012146052,
+      "name": "真夜中のドア/Stay With Me",
+      "ar": [
+        {
+          "name": "松原みき"
+        }
+      ],
+      "al": {
+        "name": "Paradise Beach"
+      },
+      "dt": 309786,
+      "tns": [
+        "深夜的门/留在我身边"
+      ]
+    },
+    "candidate": {
+      "id": "5DCLkzuWICNar6qn3B393f",
+      "name": "真夜中のドア〜stay with me",
+      "artists": [
+        {
+          "name": "Miki Matsubara"
+        }
+      ],
+      "album": {
+        "name": "POCKET PARK (Remastered)"
+      },
+      "duration_ms": 311720,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 1987144983,
+      "name": "ok sure",
+      "ar": [
+        {
+          "name": "Jaime Cheung"
+        }
+      ],
+      "al": {
+        "name": "ok sure"
+      },
+      "dt": 193220
+    },
+    "candidate": {
+      "id": "1omgV6RaP6GH7XbeQUnU35",
+      "name": "ok sure",
+      "artists": [
+        {
+          "name": "Jaime Cheung"
+        }
+      ],
+      "album": {
+        "name": "ok sure"
+      },
+      "duration_ms": 193220,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 1911363109,
+      "name": "灯火",
+      "ar": [
+        {
+          "name": "優河"
+        }
+      ],
+      "al": {
+        "name": "灯火"
+      },
+      "dt": 219861
+    },
+    "candidate": {
+      "id": "03kdTvI72t9uFwrcgKHgON",
+      "name": "灯火",
+      "artists": [
+        {
+          "name": "Yuga"
+        }
+      ],
+      "album": {
+        "name": "灯火"
+      },
+      "duration_ms": 219861,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 26130819,
+      "name": "ダンシング・ヒーロー (Eat You Up)",
+      "ar": [
+        {
+          "name": "荻野目洋子"
+        }
+      ],
+      "al": {
+        "name": "CLIMAX Lovely Songs"
+      },
+      "dt": 227299,
+      "tns": [
+        "舞蹈英雄"
+      ]
+    },
+    "candidate": {
+      "id": "1bY3TIvD1WW6WGkorSbgib",
+      "name": "ダンシング・ヒーロー（Eat You Up）",
+      "artists": [
+        {
+          "name": "Yoko Oginome"
+        }
+      ],
+      "album": {
+        "name": "ダンシング・ヒーロー(Eat You Up)"
+      },
+      "duration_ms": 227299,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 28718313,
+      "name": "The Way I Still Love You",
+      "ar": [
+        {
+          "name": "Reynard Silva"
+        }
+      ],
+      "al": {
+        "name": "Reynard Silva"
+      },
+      "dt": 228080,
+      "tns": [
+        "就像我还爱你一样"
+      ]
+    },
+    "candidate": {
+      "id": "5SPT1KuklXBFoBc5QdphOC",
+      "name": "The Way I Still Love You",
+      "artists": [
+        {
+          "name": "Reynard Silva"
+        }
+      ],
+      "album": {
+        "name": "Reynard Silva"
+      },
+      "duration_ms": 226829,
+      "is_playable": true
+    }
+  }
+]

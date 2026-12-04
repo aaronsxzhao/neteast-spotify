@@ -196,6 +196,8 @@ const DIFFERENT_RECORDINGS = new Map([
 ])
 
 const ARTIST_ALIASES = new Map([
+  ['蔡琴', ['Tsai Chin']],
+  ['Deep Side', ['Git Fresh', 'DeepSide']],
   ['徐佳莹', ['LaLa Hsu']],
   ['王菲', ['Faye Wong']],
   ['张国荣', ['Leslie Cheung']],
@@ -1229,7 +1231,13 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
     // tolerance; never re-search merely because a reissue differs by ~3s.
     const verifiedReissue = stage.name === 'known-track' && match?.candidate.is_playable === true &&
       match.artist >= 0.98 && match.difference <= 8000
-    if (match && samePrimary && !match.crossLanguage && match.title >= 0.98 && (match.difference <= 2500 || verifiedReissue)) {
+    // An exact title and album with one verified performer can absorb a
+    // small timing difference without spending more search requests.
+    const sameRelease = match?.candidate.is_playable === true &&
+      match.difference <= 4000 && songArtists(song).length === 1 && match.candidate.artists?.length === 1 &&
+      normalize(song.name) === normalize(match.candidate.name) &&
+      normalize(songAlbum(song)) && normalize(songAlbum(song)) === normalize(match.candidate.album?.name)
+    if (match && samePrimary && !match.crossLanguage && match.title >= 0.98 && (match.difference <= 2500 || verifiedReissue || sameRelease)) {
       return finish({ ...match, searchStage: stage.name, earlyExit })
     }
     return null
