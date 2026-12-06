@@ -223,6 +223,60 @@ const recordings = [
     },
     "evidence": "https://www.universal-music.co.jp/offcourse/products/toct-25642/",
     "verifiedAt": "2026-11-30T01:18:00.295Z"
+  },
+  {
+    "source": {
+      "id": 22833488,
+      "name": "소년이여",
+      "artists": ["G-DRAGON"],
+      "album": "Heartbreaker",
+      "durationMs": 209293
+    },
+    "target": {
+      "id": "4zXViIlvKDAjvIG5Keff87",
+      "name": "A Boy",
+      "artists": ["G-DRAGON"],
+      "album": "Heartbreaker",
+      "durationMs": 209293
+    },
+    "evidence": "https://ygfamily.com/en/artists/g-dragon/discography/480",
+    "verifiedAt": "2026-12-06T13:03:10.388Z"
+  },
+  {
+    "source": {
+      "id": 2678565386,
+      "name": "Luxury",
+      "artists": ["한나"],
+      "album": "한나 Digital Single(Luxury)",
+      "durationMs": 220577
+    },
+    "target": {
+      "id": "5BJacoHenK3PeuWoO9SI7e",
+      "name": "Luxury",
+      "artists": ["Hannah"],
+      "album": "Luxury",
+      "durationMs": 220577
+    },
+    "evidence": "https://music.bugs.co.kr/album/8017249",
+    "verifiedAt": "2026-12-06T13:01:43.309Z"
+  },
+  {
+    "source": {
+      "id": 518863391,
+      "name": "흐림",
+      "artists": ["Kiggen", "颂乐"],
+      "album": "흐림",
+      "durationMs": 209292
+    },
+    "target": {
+      "id": "3PbIUvrRWj8b2W3lW6l2OO",
+      "name": "Cloudy (feat. Solar)",
+      "artists": ["Kiggen", "Solar"],
+      "album": "Cloudy",
+      "durationMs": 209292
+    },
+    "evidence": "https://www.youtube.com/watch?v=qob8mCS5iB4",
+    "verifiedAt": "2026-12-06T13:03:18.896Z"
   }
 ]
 const clean = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim()

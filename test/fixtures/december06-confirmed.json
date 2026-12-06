@@ -1,0 +1,784 @@
+[
+  {
+    "source": {
+      "id": 26431839,
+      "name": "For フルーツバスケット",
+      "ar": [
+        {
+          "name": "岡崎律子"
+        }
+      ],
+      "al": {
+        "name": "For フルーツバスケット / 小さな祈り"
+      },
+      "dt": 261093,
+      "tns": [
+        "致水果篮子",
+        "TV动画《水果篮子》片头曲",
+        "For Fruits Basket"
+      ]
+    },
+    "candidate": {
+      "id": "2dMvgACc6ePE6sdF3DMwV2",
+      "name": "For フルーツバスケット",
+      "artists": [
+        {
+          "name": "岡崎律子"
+        }
+      ],
+      "album": {
+        "name": "For フルーツバスケット / 小さな祈り"
+      },
+      "duration_ms": 261092,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 276774,
+      "name": "风中的早晨",
+      "ar": [
+        {
+          "name": "马宜中"
+        },
+        {
+          "name": "王新莲"
+        }
+      ],
+      "al": {
+        "name": "重逢.王新莲.马宜中.郑怡民歌精选辑"
+      },
+      "dt": 237160
+    },
+    "candidate": {
+      "id": "1qihp2igCRtYWxnr8l1oEu",
+      "name": "風中的早晨",
+      "artists": [
+        {
+          "name": "王新蓮"
+        },
+        {
+          "name": "馬宜中"
+        }
+      ],
+      "album": {
+        "name": "重逢 王新蓮‧馬宜中‧鄭怡 民歌精選輯"
+      },
+      "duration_ms": 235800,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 27809035,
+      "name": "cider cider",
+      "ar": [
+        {
+          "name": "ミツメ"
+        }
+      ],
+      "al": {
+        "name": "eye"
+      },
+      "dt": 232280
+    },
+    "candidate": {
+      "id": "0NXfbjd83biF4StqvYU16h",
+      "name": "cider cider",
+      "artists": [
+        {
+          "name": "mitsume"
+        }
+      ],
+      "album": {
+        "name": "eye"
+      },
+      "duration_ms": 232280,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 1998395414,
+      "name": "自転車にのって",
+      "ar": [
+        {
+          "name": "KYOZO & BUN"
+        }
+      ],
+      "al": {
+        "name": "トラベリン’・バンド"
+      },
+      "dt": 328120,
+      "tns": [
+        "骑上自行车",
+        "电影《鲭鱼罐头》插曲",
+        "映画『サバカン SABAKAN』挿入歌"
+      ]
+    },
+    "candidate": {
+      "id": "0YPsWah53ax1Wi2PzTQRa8",
+      "name": "Jitenshani Notte",
+      "artists": [
+        {
+          "name": "KYOZO"
+        },
+        {
+          "name": "BUN"
+        }
+      ],
+      "album": {
+        "name": "TRAVELIN' BAND"
+      },
+      "duration_ms": 328120,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 19078759,
+      "name": "Cruisin",
+      "ar": [
+        {
+          "name": "Sioen"
+        }
+      ],
+      "al": {
+        "name": "See You Naked"
+      },
+      "dt": 236365
+    },
+    "candidate": {
+      "id": "2FQ4GDCwqtA7pSGprpdhGs",
+      "name": "Cruisin",
+      "artists": [
+        {
+          "name": "Sioen"
+        }
+      ],
+      "album": {
+        "name": "See You Naked"
+      },
+      "duration_ms": 236333,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 115848,
+      "name": "蓝月亮",
+      "ar": [
+        {
+          "name": "李克勤"
+        }
+      ],
+      "al": {
+        "name": "此情此境"
+      },
+      "dt": 315653
+    },
+    "candidate": {
+      "id": "77bldTUGiLc50eESZn4NMU",
+      "name": "藍月亮",
+      "artists": [
+        {
+          "name": "Hacken Lee"
+        }
+      ],
+      "album": {
+        "name": "此情此境"
+      },
+      "duration_ms": 315426,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 28785355,
+      "name": "Groovy!",
+      "ar": [
+        {
+          "name": "広瀬香美"
+        }
+      ],
+      "al": {
+        "name": "カードキャプターさくら オリジナル・サウンドトラック2"
+      },
+      "dt": 266973,
+      "tns": [
+        "TV动画《魔卡少女樱》ED1"
+      ]
+    },
+    "candidate": {
+      "id": "4Zn7UNii8TYLQyHbNUgAfO",
+      "name": "Groovy! (2022 Remastering)",
+      "artists": [
+        {
+          "name": "Kohmi Hirose"
+        }
+      ],
+      "album": {
+        "name": "Kohmi30th"
+      },
+      "duration_ms": 259626,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 2015878670,
+      "name": "日本ロマンチック街道",
+      "ar": [
+        {
+          "name": "sucola"
+        }
+      ],
+      "al": {
+        "name": "日本ロマンチック街道"
+      },
+      "dt": 225746,
+      "tns": [
+        "日本浪漫公路"
+      ]
+    },
+    "candidate": {
+      "id": "1LIQegVNgGEUbOx08pBu1o",
+      "name": "日本ロマンチック街道",
+      "artists": [
+        {
+          "name": "sucola"
+        }
+      ],
+      "album": {
+        "name": "日本ロマンチック街道"
+      },
+      "duration_ms": 225746,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 22078173,
+      "name": "You Never Can Tell (1964 Single Version)",
+      "ar": [
+        {
+          "name": "Chuck Berry"
+        }
+      ],
+      "al": {
+        "name": "20th Century Masters: The Best Of Chuck Berry - The Millennium Collection"
+      },
+      "dt": 163066
+    },
+    "candidate": {
+      "id": "4YmJWOVW3ZJRmLOLLrFrgU",
+      "name": "You Never Can Tell - 1964 Single Version",
+      "artists": [
+        {
+          "name": "Chuck Berry"
+        }
+      ],
+      "album": {
+        "name": "20th Century Masters: The Best Of Chuck Berry - The Millennium Collection"
+      },
+      "duration_ms": 163066,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 625096,
+      "name": "雪の華",
+      "ar": [
+        {
+          "name": "中島美嘉"
+        }
+      ],
+      "al": {
+        "name": "雪の華"
+      },
+      "dt": 341933,
+      "tns": [
+        "雪花"
+      ]
+    },
+    "candidate": {
+      "id": "0SI0Te2JQTMe05NEmNbje6",
+      "name": "雪の華",
+      "artists": [
+        {
+          "name": "Mika Nakashima"
+        }
+      ],
+      "album": {
+        "name": "雪の華"
+      },
+      "duration_ms": 341933,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 28160047,
+      "name": "Bye Bye Disco",
+      "ar": [
+        {
+          "name": "张蔷"
+        }
+      ],
+      "al": {
+        "name": "别再问我什么是迪斯科"
+      },
+      "dt": 307480
+    },
+    "candidate": {
+      "id": "1p16n0QovOk5j7FZQcfpcq",
+      "name": "Bye Bye Disco",
+      "artists": [
+        {
+          "name": "张蔷"
+        }
+      ],
+      "album": {
+        "name": "别再问我什么是迪斯科"
+      },
+      "duration_ms": 307525,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 818186,
+      "name": "空も飛べるはず",
+      "ar": [
+        {
+          "name": "スピッツ"
+        }
+      ],
+      "al": {
+        "name": "空も飛べるはず"
+      },
+      "dt": 271400,
+      "tns": [
+        "定能飞向天空",
+        "日剧《白线流》主题曲"
+      ]
+    },
+    "candidate": {
+      "id": "3P2aSkjcbUYbcYr13EFE8n",
+      "name": "空も飛べるはず",
+      "artists": [
+        {
+          "name": "SPITZ"
+        }
+      ],
+      "album": {
+        "name": "CYCLE HIT 1991-1997 Spitz Complete Single Collection"
+      },
+      "duration_ms": 271400,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 27756753,
+      "name": "Forget Me Nots",
+      "ar": [
+        {
+          "name": "Patrice Rushen"
+        }
+      ],
+      "al": {
+        "name": "Fetenhits Funk and Soul"
+      },
+      "dt": 241000
+    },
+    "candidate": {
+      "id": "6tmIm76iQ4liUZTg1VE2CH",
+      "name": "Forget Me Nots - Single Version",
+      "artists": [
+        {
+          "name": "Patrice Rushen"
+        }
+      ],
+      "album": {
+        "name": "The Craig Charles Trunk of Funk Vol. 1"
+      },
+      "duration_ms": 244866,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 636946,
+      "name": "夢をあきらめないで",
+      "ar": [
+        {
+          "name": "岡村孝子"
+        }
+      ],
+      "al": {
+        "name": "liberte"
+      },
+      "dt": 283051,
+      "tns": [
+        "请不要放弃梦想"
+      ]
+    },
+    "candidate": {
+      "id": "2q4gqyjgCY3t5VmrXKH6nl",
+      "name": "夢をあきらめないで",
+      "artists": [
+        {
+          "name": "Takako Okamura"
+        }
+      ],
+      "album": {
+        "name": "liberte"
+      },
+      "duration_ms": 281333,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 630248,
+      "name": "Sexy dandy",
+      "ar": [
+        {
+          "name": "中原めいこ"
+        }
+      ],
+      "al": {
+        "name": "mint"
+      },
+      "dt": 268240
+    },
+    "candidate": {
+      "id": "7qreTXsf5RrIRSxvRTwRJR",
+      "name": "Sexy dandy - after hours mix",
+      "artists": [
+        {
+          "name": "Meiko Nakahara"
+        }
+      ],
+      "album": {
+        "name": "HIGH ENERGY -remixed in N.Y.-"
+      },
+      "duration_ms": 285600,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 643017,
+      "name": "月が泣いてる",
+      "ar": [
+        {
+          "name": "つじあやの"
+        }
+      ],
+      "al": {
+        "name": "恋恋風歌"
+      },
+      "dt": 159700,
+      "tns": [
+        "月亮在哭泣",
+        "月亮在哭泣"
+      ]
+    },
+    "candidate": {
+      "id": "77qpVizMPEgWzoD2yA3pOJ",
+      "name": "月が泣いてる",
+      "artists": [
+        {
+          "name": "Tsuji Ayano"
+        }
+      ],
+      "album": {
+        "name": "恋恋風歌"
+      },
+      "duration_ms": 159700,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 22690375,
+      "name": "You are free",
+      "ar": [
+        {
+          "name": "CHAGE and ASKA"
+        }
+      ],
+      "al": {
+        "name": "RED HILL"
+      },
+      "dt": 376933
+    },
+    "candidate": {
+      "id": "3vB8TwuCrNK4X8HtwGDl2o",
+      "name": "You are free",
+      "artists": [
+        {
+          "name": "CHAGE and ASKA"
+        }
+      ],
+      "album": {
+        "name": "RED HILL"
+      },
+      "duration_ms": 376933,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 3953026,
+      "name": "How Deep Is Your Love",
+      "ar": [
+        {
+          "name": "Bee Gees"
+        }
+      ],
+      "al": {
+        "name": "The Very Best Of Bee Gees"
+      },
+      "dt": 243026
+    },
+    "candidate": {
+      "id": "33bD5jxbWerSiP9dUNSPTL",
+      "name": "How Deep Is Your Love",
+      "artists": [
+        {
+          "name": "Bee Gees"
+        }
+      ],
+      "album": {
+        "name": "Saturday Night Fever (The Original Movie Soundtrack)"
+      },
+      "duration_ms": 243933,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 469508283,
+      "name": "最後の I LOVE YOU",
+      "ar": [
+        {
+          "name": "谷村新司"
+        },
+        {
+          "name": "アリス"
+        }
+      ],
+      "al": {
+        "name": "STANDARD~呼吸~"
+      },
+      "dt": 288893,
+      "tns": [
+        "最后的我爱你"
+      ]
+    },
+    "candidate": {
+      "id": "6wwN8TVEfEVHJuo8dbb3Hu",
+      "name": "最後の I LOVE YOU",
+      "artists": [
+        {
+          "name": "Shinji Tanimura"
+        }
+      ],
+      "album": {
+        "name": "君を忘れない"
+      },
+      "duration_ms": 287893,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 493786,
+      "name": "接吻",
+      "ar": [
+        {
+          "name": "ORIGINAL LOVE"
+        }
+      ],
+      "al": {
+        "name": "COLOR CHIPS~ORIGINAL LOVE"
+      },
+      "dt": 301106
+    },
+    "candidate": {
+      "id": "4Y1kikrwlBD0ESg9mdOfQp",
+      "name": "接吻",
+      "artists": [
+        {
+          "name": "Original Love"
+        }
+      ],
+      "album": {
+        "name": "TOKYO - CITY POP -"
+      },
+      "duration_ms": 280693,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 225798,
+      "name": "别离的预感(日)",
+      "ar": [
+        {
+          "name": "邓丽君"
+        }
+      ],
+      "al": {
+        "name": "花样年华"
+      },
+      "dt": 269600,
+      "tns": [
+        "别れの予感"
+      ]
+    },
+    "candidate": {
+      "id": "6MNhJdVQBCETGefhnuGPrd",
+      "name": "別れの予感",
+      "artists": [
+        {
+          "name": "Teresa Teng"
+        }
+      ],
+      "album": {
+        "name": "鄧麗君東洋金曲賞5"
+      },
+      "duration_ms": 269741,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 2719797236,
+      "name": "Flower Moon",
+      "ar": [
+        {
+          "name": "Durand Jones & The Indications"
+        },
+        {
+          "name": "Aaron Frazer"
+        }
+      ],
+      "al": {
+        "name": "Flowers"
+      },
+      "dt": 296080
+    },
+    "candidate": {
+      "id": "16fiL1QD7x9FeoGu8ktxrz",
+      "name": "Flower Moon",
+      "artists": [
+        {
+          "name": "Durand Jones & The Indications"
+        },
+        {
+          "name": "Aaron Frazer"
+        }
+      ],
+      "album": {
+        "name": "Flowers"
+      },
+      "duration_ms": 296080,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 26144177,
+      "name": "明日晴れるかな",
+      "ar": [
+        {
+          "name": "桑田佳祐"
+        }
+      ],
+      "al": {
+        "name": "桑田さんのお仕事 07/08 ~魅惑のAVマリアージュ"
+      },
+      "dt": 315000,
+      "tns": [
+        "明天还会放晴吗"
+      ]
+    },
+    "candidate": {
+      "id": "3hluDFiaL1ntJ58xVTBjxT",
+      "name": "明日晴れるかな",
+      "artists": [
+        {
+          "name": "Keisuke Kuwata"
+        }
+      ],
+      "album": {
+        "name": "明日晴れるかな"
+      },
+      "duration_ms": 315446,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 1824185544,
+      "name": "Wave",
+      "ar": [
+        {
+          "name": "山根麻以"
+        }
+      ],
+      "al": {
+        "name": "たそがれ"
+      },
+      "dt": 280680
+    },
+    "candidate": {
+      "id": "0vMN8Xw0BiNYf1uhxx30PU",
+      "name": "Wave",
+      "artists": [
+        {
+          "name": "Mai Yamane"
+        }
+      ],
+      "album": {
+        "name": "Wave"
+      },
+      "duration_ms": 279379,
+      "is_playable": true
+    }
+  },
+  {
+    "source": {
+      "id": 330107,
+      "name": "自作多情",
+      "ar": [
+        {
+          "name": "周慧敏"
+        }
+      ],
+      "al": {
+        "name": "冬日浪漫"
+      },
+      "dt": 320506
+    },
+    "candidate": {
+      "id": "554RIb2BTtNK5sJp9AjLsf",
+      "name": "自作多情",
+      "artists": [
+        {
+          "name": "Vivian Chow"
+        }
+      ],
+      "album": {
+        "name": "冬日浪漫"
+      },
+      "duration_ms": 322426,
+      "is_playable": true
+    }
+  }
+]

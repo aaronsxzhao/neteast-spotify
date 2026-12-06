@@ -689,6 +689,12 @@ function sameTitleWithThemeUsage(source, target) {
     (right && !left && right === normalize(source)))
 }
 
+function numberedPart(value) {
+  // Keep the number: adjacent installments can have nearly identical titles.
+  const title = normalize(recordingTitle(value))
+  return title.match(/^(.+?)\s+(?:part\s+|pt\s*)([1-9]\d?)$/u)
+}
+
 function liveMedleyTitle(value) {
   const live = String(value || '').normalize('NFKC').trim()
     .match(/^(.+?)\s*(?:\(\s*live\b\s*([^()]*)\)|[-–—]\s*live\b\s*([^()]*))$/iu)
@@ -931,6 +937,15 @@ function evidence(song, candidate, options) {
     title = Math.max(title, 0.98)
   }
   const matchingCredits = completeRoster || (primaryMatch && songArtists(song).length === 1 && spotifyArtists.length === 1)
+  const sourcePart = numberedPart(song.name)
+  const targetPart = sourcePart && numberedPart(candidate.name)
+  const sameSeries = Boolean(targetPart && sourcePart[1] === targetPart[1])
+  const differentPart = sameSeries && sourcePart[2] !== targetPart[2]
+  if (title < 1 && sameSeries && !differentPart && matchingCredits && difference <= 2500 &&
+    songAlbumNames(song).some(name => normalize(name) === normalize(candidate.album?.name) && normalize(name))) {
+    titleEvidence = 'corroborated-numbered-part'
+    title = 1
+  }
   const sourceMedley = liveMedleyTitle(song.name)
   const targetMedley = sourceMedley && liveMedleyTitle(candidate.name)
   const sameNamedMedley = targetMedley && normalize(sourceMedley.name) === normalize(targetMedley.name)
@@ -994,7 +1009,8 @@ function evidence(song, candidate, options) {
   const creditConflict = castConflict || (!identityEvidence && primaryAgrees && guestNames.length > 0 && targetGuests.length > 0 &&
     guestNames.every(left => targetGuests.every(right => !differentScripts(left, right) && similarity(left, right) < 0.85)))
   const durationCompatible = !sourceDuration || !targetDuration || difference <= 18000
-  const eligible = !guestOnly && !versionMismatch && !creditConflict && durationCompatible && title >= 0.78 && (artist >= 0.85 || crossLanguage)
+  const eligible = !differentPart && !guestOnly && !versionMismatch && !creditConflict && durationCompatible &&
+    title >= 0.78 && (artist >= 0.85 || crossLanguage)
   const weighted = title * 0.56 + artist * 0.28 + duration * 0.12 + album * 0.04
   const score = Number(Math.max(weighted, crossLanguage ? 0.82 + album * 0.1 : 0).toFixed(4))
   const rejectionReasons = [
@@ -1003,7 +1019,7 @@ function evidence(song, candidate, options) {
     ...(creditConflict ? ['guest-credits'] : []),
     ...(guestOnly ? ['guest-only-identity'] : []),
     ...(!durationCompatible ? ['duration'] : []),
-    ...(title < 0.78 ? ['title'] : []),
+    ...(differentPart || title < 0.78 ? ['title'] : []),
     ...(artist < 0.85 && !crossLanguage ? ['artist-identity'] : []),
   ]
   return { title, artist, primaryMatch, identityEvidence, titleEvidence, albumSimilarity: album, difference, crossLanguage, versionMismatch, creditConflict, castConflict, medleyConflict, eligible, score, rejectionReasons }
