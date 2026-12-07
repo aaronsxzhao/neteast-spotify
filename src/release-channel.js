@@ -2,6 +2,9 @@ import { createHash } from 'node:crypto'
 import path from 'node:path'
 
 const repository = 'aaronsxzhao/neteast-spotify'
+export const releaseChannelBranch = 'daily-relay-releases'
+export const releaseChannelFile = 'latest.json'
+const channelUrl = `https://raw.githubusercontent.com/${repository}/${releaseChannelBranch}/${releaseChannelFile}`
 const releasesUrl = `https://api.github.com/repos/${repository}/releases?per_page=30`
 const buildPattern = /^(\d{1,5})\.(\d{1,5})\.(\d{1,5})(?:-build\.(\d{1,7})\.(\d{1,5}))?$/
 const sha = /^[a-f0-9]{40}$/
@@ -44,11 +47,22 @@ function releaseDetails(release) {
 }
 
 export async function latestRelease({ fetchImpl = fetch, cloudOnly = false } = {}) {
+  const compatible = release => release && (!cloudOnly || (release.cloud && release.sourceCommit))
+  // Published with the release so public checks are independent of the
+  // anonymous REST API quota shared by networks and hosted runners.
+  try {
+    const response = await fetchImpl(channelUrl, { redirect: 'error', signal: AbortSignal.timeout(8000) })
+    if (response.ok) {
+      const data = await response.json()
+      const release = data?.schema === 1 && releaseDetails(data.release)
+      if (compatible(release)) return release
+    }
+  } catch { /* Older publications or a temporary channel outage use the index. */ }
   const response = await fetchImpl(releasesUrl, { redirect: 'error', signal: AbortSignal.timeout(12000) })
   if (!response.ok) throw new Error(`Release index unavailable (${response.status})`)
   const data = await response.json()
   if (!Array.isArray(data)) throw new Error('Invalid release index')
-  return data.map(releaseDetails).filter(release => release && (!cloudOnly || (release.cloud && release.sourceCommit)))
+  return data.map(releaseDetails).filter(compatible)
     .sort((a, b) => compareReleaseVersions(b.version, a.version))[0] || null
 }
 
