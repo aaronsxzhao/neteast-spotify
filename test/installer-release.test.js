@@ -12,6 +12,7 @@ test('friend deployment contains complete cloud dependencies and a reproducible 
   const entries = await cloudEntries(process.cwd())
   assert.ok(entries.some(e => e.path === 'src/cloud-audit.js'))
   assert.ok(entries.some(e => e.path === 'src/match-cache.js'))
+  assert.ok(entries.some(e => e.path === 'test/fixtures/november14-confirmed.json'))
   assert.doesNotThrow(() => validatePayload(entries))
   assert.throws(() => validatePayload(entries.filter(e => e.path !== 'src/match-cache.js')), /Incomplete cloud payload/)
   assert.equal(entries.find(e => e.path === 'daily-relay-build.json').content,
@@ -104,7 +105,7 @@ test('active runs and concurrent code changes stop upgrades and leave the schedu
 test('release workflow tests, verifies, builds and only then publishes without music credentials', async () => {
   const workflow = await readFile('.github/workflows/release-macos.yml', 'utf8')
   assert.match(workflow, /branches: \[main\]/)
-  assert.match(workflow, /runs-on: macos-14/)
+  assert.match(workflow, /runs-on: macos-15/)
   assert.match(workflow, /github.repository == 'aaronsxzhao\/neteast-spotify'/)
   const steps = ['node --test test/*.test.js', 'node scripts/verify-cloud-payload.js', 'node scripts/build-macos.js', 'node scripts/publish-release.js']
   assert.ok(steps.every((step, i) => workflow.includes(step) && (!i || workflow.indexOf(step) > workflow.indexOf(steps[i - 1]))))

@@ -28,8 +28,11 @@ export async function buildInfo(root) {
 
 export async function cloudEntries(root) {
   const tests = (await readdir(path.join(root, 'test'))).filter(name => name.endsWith('.test.js') && !name.startsWith('installer'))
+  const fixtures = (await readdir(path.join(root, 'test', 'fixtures'), { withFileTypes: true }))
+    .filter(file => file.isFile() && /^[\w-]+\.json$/.test(file.name))
   const files = ['package.json', 'pnpm-lock.yaml', '.github/workflows/daily-sync.yml',
-    ...runtime.map(name => `src/${name}`), ...tests.map(name => `test/${name}`)]
+    ...runtime.map(name => `src/${name}`), ...tests.map(name => `test/${name}`),
+    ...fixtures.map(file => `test/fixtures/${file.name}`)]
   const entries = await Promise.all(files.sort().map(async name => ({ path: name, mode: '100644', type: 'blob',
     content: await readFile(path.join(root, name), 'utf8') })))
   validatePayload(entries)
