@@ -44,6 +44,8 @@ const $ = id => document.getElementById(aliases[id] || id)
 // Original components use .hidden; installer state uses the native hidden flag.
 for (const id of ['qr-panel', 'playlist']) { $(id).classList.remove('hidden'); $(id).hidden = true }
 let current; let qrTimer; let pollBusy = false; let cloudBusy = false; let firstCloud = true; let closed = false
+let versions = null
+let checkedFollowSetting = false
 const timers = []
 function notice(text, error = false) { $('notice').textContent = text; $('notice').hidden = false; $('notice').classList.toggle('error', error) }
 async function api(route, data) {
@@ -95,10 +97,26 @@ function render(data) {
   $('pause-cloud').disabled = data.paused || data.busy
   $('enable-cloud').disabled = !data.paused || data.maintenance || data.busy
   $('reconnect').disabled = data.busy || data.maintenance
-  $('upgrade-cloud').disabled = !data.deployed || data.busy || data.maintenance || data.github.status !== 'connected'
-  $('build-version').textContent = `当前安装包：${data.build.version}${data.build.sourceCommit ? ` · ${data.build.sourceCommit.slice(0, 8)}` : ' · 开发版'}。云端上次更新：${data.cloudCodeVersion || '尚未记录'}。`
+  renderVersions(data)
   if (data.deployed && firstCloud && !data.busy) { firstCloud = false; updateCloud() }
   if (data.cloud) renderCloud(data.cloud)
+}
+function renderVersions(data) {
+  const available = data.deployed && !data.busy && !data.maintenance && data.github.status === 'connected'
+  $('cloud-update-controls').hidden = !data.deployed
+  $('upgrade-cloud').disabled = !available
+  const toggleChanged = versions && $('upgrade-follow-releases').checked !== versions.followReleases
+  $('upgrade-latest').disabled = !available || !versions?.canUpgrade || (!versions.cloudUpdateAvailable && !toggleChanged)
+  $('upgrade-latest').textContent = toggleChanged && !versions.cloudUpdateAvailable ? '保存自动更新设置' : '应用最新发布版'
+  const installed = versions?.deployedVersion || data.cloudCodeVersion || '尚未记录'
+  const lastRuntime = data.cloud?.lastRuntime?.version
+  $('build-version').textContent = `当前安装包 ${data.build.version}${data.deployed ? ` · 云端已部署 ${installed}` : ''}${lastRuntime ? ` · 上次同步使用 ${lastRuntime}` : ''}`
+  const latest = versions?.latestVersion
+  const cloudLabel = data.deployed && latest
+    ? versions.followReleases ? ' · 云端自动更新已开启' : versions.cloudUpdateAvailable ? ' · 有可用云端更新' : ' · 云端未发现更新' : ''
+  $('release-version').textContent = latest ? `最新发布 ${latest}${cloudLabel}` : ''
+  $('installer-download').hidden = !versions?.appUpdateAvailable
+  if (versions?.installerUrl) $('installer-download').href = versions.installerUrl
 }
 function renderManual(data) {
   const local = data.manual || {}
@@ -134,6 +152,7 @@ function renderCloud(cloud) {
   if (cloud.playlistUrl?.startsWith('https://open.spotify.com/playlist/')) $('playlist').href = cloud.playlistUrl
   $('run-link').hidden = !cloud.run?.url
   if (cloud.run?.url?.startsWith('https://github.com/')) $('run-link').href = cloud.run.url
+  renderVersions(current)
   renderManual(current)
 }
 async function refresh() { if (closed || pollBusy) return; pollBusy = true; try { const data = await api('/api/status'); if (!closed) render(data) } catch (e) { if (!closed) notice(e.message, true) } finally { pollBusy = false } }
@@ -156,7 +175,7 @@ bind('spotify-connect', async () => { const result = await api('/api/spotify/con
 bind('github-connect', async () => { await api('/api/github/connect', { consent: $('github-consent').checked }) })
 bind('copy-redirect', async () => { await navigator.clipboard.writeText($('redirect').textContent); notice('回调地址已复制，粘贴到 Spotify 的 Redirect URI。') })
 bind('copy-code', async () => { await navigator.clipboard.writeText($('github-code').textContent); notice('验证码已复制。') })
-bind('deploy', async () => { await api('/api/deploy', { consent: $('deploy-consent').checked, visibility: $('visibility').value }); notice('正在准备你的独立云端配置，请不要退出安装助手。') })
+bind('deploy', async () => { await api('/api/deploy', { consent: $('deploy-consent').checked, visibility: $('visibility').value, followReleases: $('deploy-follow-releases').checked }); notice('正在准备你的独立云端配置，请不要退出安装助手。') })
 $('deploy-consent').addEventListener('change', () => current && render(current))
 $('github-consent').addEventListener('change', () => current && render(current))
 bind('refresh', updateCloud)
@@ -171,7 +190,27 @@ bind('manual-sync', triggerSync)
 bind('reconnect', async () => { if (confirm('这会先暂停云端定时，避免令牌冲突。重新登录后需要点击“保存新授权并恢复自动同步”。继续吗？')) await api('/api/cloud/reconnect', {}) })
 bind('pause-cloud', async () => { if (confirm('停止后续每日自动同步？正在运行的任务不会被强行取消。')) { await api('/api/cloud/pause', { consent: true }); notice('已暂停后续自动同步。') } })
 bind('enable-cloud', async () => { await api('/api/cloud/enable', {}); notice('已恢复每日自动同步。') })
-bind('upgrade-cloud', async () => { if (confirm(`用当前安装包 ${current.build.version} 更新你自己的云端程序？这会替换程序管理的代码文件，保留 Git 历史、账号、歌单和冷却状态。有同步在运行时会暂停更新，需稍后重试。`)) await api('/api/cloud/upgrade', { consent: true }) })
+bind('check-versions', async () => {
+  versions = await api('/api/versions')
+  $('upgrade-follow-releases').checked = versions.followReleases
+  checkedFollowSetting = true
+  renderVersions(current)
+  if (!versions.latestVersion) notice('暂时没有可用的发布版。')
+})
+$('upgrade-follow-releases').addEventListener('change', () => {
+  checkedFollowSetting = true
+  if (current) renderVersions(current)
+})
+async function upgradeCloud(latest) {
+  const version = latest ? versions.latestVersion : current.build.version
+  const followReleases = checkedFollowSetting ? $('upgrade-follow-releases').checked : undefined
+  const consent = confirm(`将云端程序更新到 ${version}？账号、歌单和同步进度保留。${followReleases ? '以后云端会自动检查并使用已验证的新版本。' : ''}`)
+  if (!consent) return
+  await api('/api/cloud/upgrade', { consent, latest, followReleases })
+  versions = null
+}
+bind('upgrade-cloud', () => upgradeCloud(false))
+bind('upgrade-latest', () => upgradeCloud(true))
 $('exit').addEventListener('click', async () => { try { await api('/api/exit', {}); closed = true; clearInterval(qrTimer); timers.forEach(clearInterval); document.body.textContent = '安装助手已退出。你可以关闭这个窗口；已启用的云端同步会继续运行。' } catch (e) { notice(e.message, true) } })
 const result = new URLSearchParams(location.search).get('spotify')
 if (result) { notice(result === 'connected' ? 'Spotify 已连接。' : 'Spotify 授权未完成，请检查回调地址、Premium 和应用允许用户后重试。', result !== 'connected'); history.replaceState(null, '', '/') }

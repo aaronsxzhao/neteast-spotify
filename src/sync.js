@@ -31,11 +31,12 @@ function sameSource(left, right) {
 export class SyncService {
   #running = null
 
-  constructor(store, spotify, getRecommendations = getDailyRecommendations, onProgress = () => {}) {
+  constructor(store, spotify, getRecommendations = getDailyRecommendations, onProgress = () => {}, runtime = null) {
     this.store = store
     this.spotify = spotify
     this.getRecommendations = getRecommendations
     this.onProgress = onProgress
+    this.runtime = runtime
   }
 
   progress(phase, fields = {}) {
@@ -184,6 +185,7 @@ export class SyncService {
 
       const run = {
         ok: true,
+        ...(this.runtime ? { runtime: this.runtime } : {}),
         date,
         startedAt,
         finishedAt: new Date().toISOString(),

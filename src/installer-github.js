@@ -4,6 +4,7 @@ import path from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { CloudStore, encryptState, decryptState, parseConfig } from './cloud-state.js'
 import { cloudEntries } from './installer-payload.js'
+import { compareReleaseVersions, latestRelease, readCloudRelease } from './release-channel.js'
 
 export class InstallerError extends Error {}
 export function installerMessage(error) {
@@ -21,13 +22,14 @@ export function isolatedGhEnv(directory) {
 }
 
 export class GitHubInstaller {
-  constructor(store, root, { binary = process.env.DAILY_RELAY_GH_PATH || path.join(root, 'vendor', process.platform === 'win32' ? 'gh.exe' : 'gh'), run } = {}) {
+  constructor(store, root, { binary = process.env.DAILY_RELAY_GH_PATH || path.join(root, 'vendor', process.platform === 'win32' ? 'gh.exe' : 'gh'), run, releaseFetch } = {}) {
     this.store = store
     this.root = root
     this.binary = binary
     this.directory = path.join(store.directory, 'github-auth')
     this.env = isolatedGhEnv(this.directory)
     this.execute = run || this.command.bind(this)
+    this.releaseFetch = releaseFetch
     this.login = { status: 'idle' }
     this.progress = { status: 'idle', message: '' }
   }
@@ -109,11 +111,39 @@ export class GitHubInstaller {
     return this.login
   }
 
-  async sourceEntries() {
-    return cloudEntries(this.root)
+  async sourceEntries(options) {
+    return cloudEntries(this.root, options)
   }
 
-  async upgrade({ consent } = {}) {
+  async cloudBuild(repo) {
+    try {
+      const file = await this.api(`repos/${repo}/contents/daily-relay-build.json?ref=main`)
+      if (!file?.content) return null
+      return JSON.parse(Buffer.from(file.content, 'base64').toString('utf8'))
+    } catch (error) {
+      if (error.status === 404) return null
+      throw error
+    }
+  }
+
+  async checkVersions(appVersion) {
+    const installation = this.store.state.installer
+    const release = await latestRelease({ fetchImpl: this.releaseFetch })
+    let cloud = null
+    if (installation?.deployed) {
+      await this.profile()
+      cloud = await this.cloudBuild(installation.repository)
+    }
+    const deployedVersion = cloud?.version || installation?.codeVersion || null
+    const hasCloudRelease = Boolean(release?.cloud && release.sourceCommit)
+    const canUpgrade = hasCloudRelease && (!deployedVersion || compareReleaseVersions(release.version, deployedVersion) >= 0)
+    return { latestVersion: release?.version || null, installerUrl: release?.installerUrl,
+      appUpdateAvailable: Boolean(release && compareReleaseVersions(release.version, appVersion) > 0),
+      deployedVersion, followReleases: cloud?.followReleases === true, canUpgrade,
+      cloudUpdateAvailable: canUpgrade && (!deployedVersion || compareReleaseVersions(release.version, deployedVersion) > 0) }
+  }
+
+  async upgrade({ consent, latest = false, followReleases } = {}) {
     if (!consent) throw new InstallerError('请确认用当前安装包更新你的云端程序。')
     const owner = await this.profile()
     const installation = this.store.state.installer
@@ -124,9 +154,20 @@ export class GitHubInstaller {
     if (repository.owner?.login !== owner || repository.description !== `Daily Relay installation ${installation.installationId}` || repository.default_branch !== 'main') {
       throw new InstallerError('仓库归属或默认分支已改变，停止更新。')
     }
-    // Validate all files before pausing or touching the repository.
-    const entries = await this.sourceEntries()
-    const metadata = JSON.parse(entries.find(e => e.path === 'daily-relay-build.json').content)
+    // Download and validate the entire release before pausing the workflow.
+    const installed = await this.cloudBuild(repo)
+    const enabled = typeof followReleases === 'boolean' ? followReleases : installed?.followReleases === true
+    const options = { fetchImpl: this.releaseFetch }
+    const release = latest ? await latestRelease({ ...options, cloudOnly: true }) : null
+    if (latest && !release) throw new InstallerError('还没有已验证的云端发布版。')
+    const entries = release ? await readCloudRelease(release, options) : await this.sourceEntries({ followReleases: enabled })
+    const manifest = entries.find(e => e.path === 'daily-relay-build.json')
+    const metadata = { ...JSON.parse(manifest.content), followReleases: enabled }
+    const installedVersion = installed?.version || installation.codeVersion
+    if (installedVersion && compareReleaseVersions(metadata.version, installedVersion) < 0) {
+      throw new InstallerError('云端已有更新版本，请使用最新发布版。')
+    }
+    manifest.content = JSON.stringify(metadata, null, 2) + '\n'
     const workflow = `repos/${repo}/actions/workflows/daily-sync.yml`
     const info = await this.api(workflow)
     const wasPaused = Boolean(installation.paused) || info.state !== 'active'
@@ -157,10 +198,10 @@ export class GitHubInstaller {
     return { version: metadata.version, commit: commit.sha }
   }
 
-  async deployment({ consent, visibility = 'private' }, spotify) {
+  async deployment({ consent, visibility = 'private', followReleases = false }, spotify) {
     if (!consent) throw new InstallerError('请先确认云端部署授权。')
     if (!['private', 'public'].includes(visibility)) throw new InstallerError('仓库可见性无效。')
-    const entries = await this.sourceEntries()
+    const entries = await this.sourceEntries({ followReleases: followReleases === true })
     const metadata = JSON.parse(entries.find(e => e.path === 'daily-relay-build.json').content)
     const owner = await this.profile()
     const { settings } = this.store.state
@@ -244,6 +285,7 @@ export class GitHubInstaller {
     const last = state.sync?.lastSuccessfulRun
     return { repository: repo, playlistUrl: state.sync?.playlistUrl, lastSyncedDate: state.sync?.lastSyncedDate,
       matchedCount: last?.matchedCount, sourceCount: last?.sourceCount, completedSongs: state.sync?.checkpoint?.completed || 0,
+      lastRuntime: last?.runtime,
       retryAfterUntil: state.spotify?.retryAfterUntil, retryNotBefore: state.spotify?.retryNotBefore, pauseReason: state.spotify?.pauseReason,
       run: latest ? { id: latest.id, status: latest.status, conclusion: latest.conclusion, url: latest.html_url } : null }
   }

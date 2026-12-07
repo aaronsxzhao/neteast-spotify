@@ -13,6 +13,7 @@ test('friend deployment contains complete cloud dependencies and a reproducible 
   assert.ok(entries.some(e => e.path === 'src/cloud-audit.js'))
   assert.ok(entries.some(e => e.path === 'src/match-cache.js'))
   assert.ok(entries.some(e => e.path === 'test/fixtures/november14-confirmed.json'))
+  assert.ok(entries.some(e => e.path === 'scripts/prepare-cloud-runtime.js'))
   assert.doesNotThrow(() => validatePayload(entries))
   assert.throws(() => validatePayload(entries.filter(e => e.path !== 'src/match-cache.js')), /Incomplete cloud payload/)
   assert.equal(entries.find(e => e.path === 'daily-relay-build.json').content,

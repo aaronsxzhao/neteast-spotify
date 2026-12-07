@@ -164,6 +164,7 @@ export async function createInstallerServer({ directory, origin = APP_ORIGIN, se
         startJob(async () => { await github.upgrade(input); cloudReadAt = 0 })
         return respond(res, 202, { started: true })
       }
+      if (req.method === 'GET' && url.pathname === '/api/versions') return respond(res, 200, await github.checkVersions(build.version))
       if (req.method === 'POST' && url.pathname === '/api/cloud/run') {
         if (job) throw new InstallerError('请等待当前操作结束。')
         return respond(res, 200, await github.dispatch())

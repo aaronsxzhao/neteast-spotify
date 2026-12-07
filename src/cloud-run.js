@@ -1,4 +1,4 @@
-import { appendFile } from 'node:fs/promises'
+import { appendFile, readFile } from 'node:fs/promises'
 import { CloudStore, GitHubState, parseConfig } from './cloud-state.js'
 import { SpotifyClient, spotifyFetch } from './spotify.js'
 import { SyncService, dateInTimezone, hourInTimezone } from './sync.js'
@@ -49,6 +49,9 @@ async function main() {
     }
     return response
   })
+  const build = await readFile(new URL('../daily-relay-build.json', import.meta.url), 'utf8')
+    .then(JSON.parse).catch(error => { if (error.code === 'ENOENT') return {}; throw error })
+  const runtime = { version: build.version, sourceCommit: build.sourceCommit || process.env.GITHUB_SHA }
   const sync = new SyncService(store, spotify, async (cookie) => {
     // The upstream library logs raw error objects/cookies. This standalone job
     // emits only our sanitized failure, never the provider's debug payload.
@@ -57,7 +60,7 @@ async function main() {
     for (const name of methods) console[name] = () => {}
     try { return await getDailyRecommendations(cookie) }
     finally { methods.forEach((name, index) => { console[name] = originals[index] }) }
-  }, progress)
+  }, progress, runtime)
   const force = process.env.FORCE_SYNC === 'true'
   progress({ phase: 'policy', date: dateInTimezone(store.state.settings.timezone),
     localHour: hourInTimezone(store.state.settings.timezone), timezone: store.state.settings.timezone,

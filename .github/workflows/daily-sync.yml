@@ -61,14 +61,13 @@ jobs:
           node-version: '22'
       - name: Install dependencies
         id: install
-        run: |
-          npm install --global pnpm@9.15.9
-          pnpm install --frozen-lockfile --ignore-scripts
-      - name: Test
+        run: npm install --global pnpm@9.15.9
+      - name: Select and test sync runtime
         id: tests
-        run: node --test
+        run: node scripts/prepare-cloud-runtime.js
       - name: Sync existing playlist
         id: sync_app
+        working-directory: ${{ steps.tests.outputs.directory }}
         env:
           DAILY_RELAY_CONFIG: ${{ secrets.DAILY_RELAY_CONFIG }}
           DAILY_RELAY_STATE_KEY: ${{ secrets.DAILY_RELAY_STATE_KEY }}
