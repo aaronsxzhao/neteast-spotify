@@ -32,8 +32,8 @@ test('LaLa alias supports traditional source metadata without accepting the comp
  for(const name of ['Silence Wang','Gigi Leung','Kelly Yu']) assert.equal(match(source,[{...correct,artists:[{name}]}]),null)
  assert.equal(match(source,[{...correct,name:'Other song'}]),null)
 })
-test('all 25 imported tracks retain their Spotify IDs', () => {
+test('the 24 valid November 14 imports retain their Spotify IDs', () => {
  const confirmed=JSON.parse(fs.readFileSync(new URL('./fixtures/november14-confirmed.json',import.meta.url)))
- assert.equal(confirmed.length,25)
+ assert.equal(confirmed.length,24)
  for(const {source,candidate} of confirmed) assert.equal(match(source,[candidate])?.candidate.id,candidate.id,source.name)
 })

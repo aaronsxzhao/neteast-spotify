@@ -409,5 +409,35 @@
         "name": "We are"
       }
     }
+  },
+  {
+    "source": {
+      "id": 26112472,
+      "name": "Sky Restaurant",
+      "ar": [
+        {
+          "name": "Hi-Fi Set"
+        }
+      ],
+      "al": {
+        "name": "Hi-Fi Blend Pt. 1"
+      },
+      "dt": 193724,
+      "tns": []
+    },
+    "candidate": {
+      "id": "1QpybTT7CadO6tsUBnoukv",
+      "name": "スカイレストラン",
+      "artists": [
+        {
+          "name": "Hi-Fi Set"
+        }
+      ],
+      "album": {
+        "name": "Hi-Fi Blend Pt. 1"
+      },
+      "duration_ms": 193666,
+      "is_playable": true
+    }
   }
 ]

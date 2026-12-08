@@ -149,43 +149,6 @@
   },
   {
     "source": {
-      "id": 540931,
-      "name": "クリスマス・イブ",
-      "ar": [
-        {
-          "name": "山下達郎"
-        }
-      ],
-      "al": {
-        "name": "クリスマス・イブ",
-        "tns": [
-          "クリスマス・イブ"
-        ]
-      },
-      "dt": 255866,
-      "tns": [
-        "クリスマス・イブ",
-        "Christmas Eve",
-        "Christmas Eve"
-      ]
-    },
-    "candidate": {
-      "id": "04utPBobXAMjh3QF0MxyqA",
-      "name": "クリスマス･イブ",
-      "artists": [
-        {
-          "name": "CHEMISTRY"
-        }
-      ],
-      "album": {
-        "name": "Winter of Love"
-      },
-      "duration_ms": 256346,
-      "is_playable": true
-    }
-  },
-  {
-    "source": {
       "id": 4132379,
       "name": "I Hate Myself for Loving You",
       "ar": [

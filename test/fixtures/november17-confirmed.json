@@ -654,41 +654,6 @@
   },
   {
     "source": {
-      "id": 438580719,
-      "name": "Last Dance",
-      "ar": [
-        {
-          "name": "きのこ帝国"
-        }
-      ],
-      "al": {
-        "name": "愛のゆくえ",
-        "tns": [
-          "愛のゆくえ"
-        ]
-      },
-      "dt": 279127,
-      "tns": [
-        "Last Dance"
-      ]
-    },
-    "candidate": {
-      "id": "7ijWcf4FsoxoyPK4B9WGp6",
-      "name": "LAST DANCE",
-      "artists": [
-        {
-          "name": "BIGBANG"
-        }
-      ],
-      "album": {
-        "name": "MADE"
-      },
-      "duration_ms": 279655,
-      "is_playable": true
-    }
-  },
-  {
-    "source": {
       "id": 2144934287,
       "name": "漫步香港1999",
       "ar": [

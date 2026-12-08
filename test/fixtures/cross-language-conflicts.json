@@ -1,0 +1,146 @@
+[
+  {
+    "source": {
+      "id": 22722696,
+      "name": "空を見上げて",
+      "ar": [
+        {
+          "name": "河合その子"
+        }
+      ],
+      "al": {
+        "name": "Replica"
+      },
+      "dt": 261067,
+      "tns": [
+        "仰望天空"
+      ]
+    },
+    "candidate": {
+      "id": "4CiVLvPTiyCXoA8gXW0cDH",
+      "name": "空を見上げて",
+      "artists": [
+        {
+          "name": "Yuuki Tokunaga"
+        }
+      ],
+      "album": {
+        "name": "明日への翼"
+      },
+      "duration_ms": 259200,
+      "is_playable": true
+    },
+    "evidence": "https://www.universal-music.co.jp/tokunaga-yuuki/products/upcy-5125/"
+  },
+  {
+    "source": {
+      "id": 540931,
+      "name": "クリスマス・イブ",
+      "ar": [
+        {
+          "name": "山下達郎"
+        }
+      ],
+      "al": {
+        "name": "クリスマス・イブ",
+        "tns": [
+          "クリスマス・イブ"
+        ]
+      },
+      "dt": 255866,
+      "tns": [
+        "クリスマス・イブ",
+        "Christmas Eve",
+        "Christmas Eve"
+      ]
+    },
+    "candidate": {
+      "id": "04utPBobXAMjh3QF0MxyqA",
+      "name": "クリスマス･イブ",
+      "artists": [
+        {
+          "name": "CHEMISTRY"
+        }
+      ],
+      "album": {
+        "name": "Winter of Love"
+      },
+      "duration_ms": 256346,
+      "is_playable": true
+    },
+    "evidence": "https://tower.jp/item/2465299"
+  },
+  {
+    "source": {
+      "id": 28587152,
+      "name": "さがしもの",
+      "ar": [
+        {
+          "name": "ハンバート ハンバート"
+        }
+      ],
+      "al": {
+        "name": "おかえりなさい",
+        "tns": [
+          "おかえりなさい"
+        ]
+      },
+      "dt": 257776,
+      "tns": [
+        "さがしもの",
+        "寻找的东西"
+      ]
+    },
+    "candidate": {
+      "id": "01fEfnT88ESUek1DmE62NV",
+      "name": "さがしもの",
+      "artists": [
+        {
+          "name": "ENJIN"
+        }
+      ],
+      "album": {
+        "name": "円神 Second Stage『nonagon〜2つの歌～』"
+      },
+      "duration_ms": 256071,
+      "is_playable": true
+    },
+    "evidence": "https://ftp.uta-net.com/song/329554/"
+  },
+  {
+    "source": {
+      "id": 438580719,
+      "name": "Last Dance",
+      "ar": [
+        {
+          "name": "きのこ帝国"
+        }
+      ],
+      "al": {
+        "name": "愛のゆくえ",
+        "tns": [
+          "愛のゆくえ"
+        ]
+      },
+      "dt": 279127,
+      "tns": [
+        "Last Dance"
+      ]
+    },
+    "candidate": {
+      "id": "7ijWcf4FsoxoyPK4B9WGp6",
+      "name": "LAST DANCE",
+      "artists": [
+        {
+          "name": "BIGBANG"
+        }
+      ],
+      "album": {
+        "name": "MADE"
+      },
+      "duration_ms": 279655,
+      "is_playable": true
+    },
+    "evidence": "https://www.ygfamily.com/en/artists/bigbang/discography/1184"
+  }
+]

@@ -16,8 +16,8 @@ test('free-text stage reserves the second slot for verified primary alias instea
  assert.equal(noAlias.queries[0],'Song Unknown Artist')
  assert.ok(!noAlias.queries.includes('Song undefined'))
 })
-test('all27 imported November16 recordings retain IDs',()=>{
+test('the 26 valid November 16 imports retain their Spotify IDs',()=>{
  const rows=JSON.parse(fs.readFileSync(new URL('./fixtures/november16-confirmed.json',import.meta.url)))
- assert.equal(rows.length,27)
+ assert.equal(rows.length,26)
  for(const{source,candidate}of rows)assert.equal((pickBestMatch(source,[candidate])||pickAlternateVersion(source,[candidate]))?.candidate.id,candidate.id,source.name)
 })

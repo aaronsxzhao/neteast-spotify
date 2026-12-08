@@ -768,42 +768,6 @@
   },
   {
     "source": {
-      "id": 28587152,
-      "name": "さがしもの",
-      "ar": [
-        {
-          "name": "ハンバート ハンバート"
-        }
-      ],
-      "al": {
-        "name": "おかえりなさい",
-        "tns": [
-          "おかえりなさい"
-        ]
-      },
-      "dt": 257776,
-      "tns": [
-        "さがしもの",
-        "寻找的东西"
-      ]
-    },
-    "candidate": {
-      "id": "01fEfnT88ESUek1DmE62NV",
-      "name": "さがしもの",
-      "artists": [
-        {
-          "name": "ENJIN"
-        }
-      ],
-      "album": {
-        "name": "円神 Second Stage『nonagon〜2つの歌～』"
-      },
-      "duration_ms": 256071,
-      "is_playable": true
-    }
-  },
-  {
-    "source": {
       "id": 2681859774,
       "name": "The Landkeeper",
       "ar": [

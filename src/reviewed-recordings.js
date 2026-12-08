@@ -277,6 +277,24 @@ const recordings = [
     },
     "evidence": "https://www.youtube.com/watch?v=qob8mCS5iB4",
     "verifiedAt": "2026-12-06T13:03:18.896Z"
+  },
+  {
+    "source": {
+      "id": 26112472,
+      "name": "Sky Restaurant",
+      "artists": ["Hi-Fi Set"],
+      "album": "Hi-Fi Blend Pt. 1",
+      "durationMs": 193724
+    },
+    "target": {
+      "id": "1QpybTT7CadO6tsUBnoukv",
+      "name": "スカイレストラン",
+      "artists": ["Hi-Fi Set"],
+      "album": "Hi-Fi Blend Pt. 1",
+      "durationMs": 193666
+    },
+    "evidence": "https://www.youtube.com/watch?v=46FJtHQEW2Y",
+    "verifiedAt": "2026-12-08T10:33:48.420Z"
   }
 ]
 const clean = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim()

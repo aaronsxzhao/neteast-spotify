@@ -21,8 +21,8 @@ test('corroborated spelling is general, but never forgives vowels, multiple init
  const real=rows.find(r=>r.source.id===5382902),correct=real.candidates[0]
  for(const bad of [{...correct,artists:[{name:'Wrong Artist'}]},{...correct,album:{name:'Other Album'}},{...correct,duration_ms:correct.duration_ms+251},{...correct,is_playable:false},{...correct,name:correct.name+' - Instrumental'},{...correct,artists:[...correct.artists,{name:'New Guest'}]}])assert.equal(pickBestMatch(real.source,[bad]),null)
 })
-test('all21 November17 imports retain original IDs',()=>{
+test('the 20 valid November 17 imports retain their Spotify IDs',()=>{
  const confirmed=JSON.parse(fs.readFileSync(new URL('./fixtures/november17-confirmed.json',import.meta.url)))
- assert.equal(confirmed.length,21)
+ assert.equal(confirmed.length,20)
  for(const{source,candidate}of confirmed)assert.equal((pickBestMatch(source,[candidate])||pickAlternateVersion(source,[candidate]))?.candidate.id,candidate.id,source.name)
 })

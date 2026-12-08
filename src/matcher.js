@@ -196,6 +196,20 @@ const DIFFERENT_RECORDINGS = new Map([
 ])
 
 const ARTIST_ALIASES = new Map([
+  ['黑裙子', ['The Black Skirts', '검정치마']],
+  ['河合その子', ['Sonoko Kawai']],
+  ['ハンバートハンバート', ['Humbert Humbert']],
+  ['荻野目洋子', ['Yoko Oginome']],
+  ['谷村新司', ['Shinji Tanimura']],
+  ['桑田佳祐', ['Keisuke Kuwata']],
+  ['具島直子', ['Naoko Gushima']],
+  ['セカイイチ', ['Sekaiichi']],
+  ['黄丽玲', ['A-Lin']],
+  ['李克勤', ['Hacken Lee']],
+  ['王若琳', ['Joanna Wang']],
+  ['The Milky Way', ['ミルキーウェイ']],
+  ['亜蘭知子', ['Tomoko Aran']],
+  ['薬師丸ひろ子', ['Hiroko Yakushimaru']],
   ['蔡琴', ['Tsai Chin']],
   ['Deep Side', ['Git Fresh', 'DeepSide']],
   ['徐佳莹', ['LaLa Hsu']],
@@ -983,7 +997,12 @@ function evidence(song, candidate, options) {
   // A reviewed pointer must still prove its credit, not use a cross-script
   // coincidence if the fetched metadata unexpectedly names another artist.
   const reviewedPointer = knownTrackIds(song).includes(candidate.id)
-  const crossLanguage = !reviewedPointer && !primaryHasAlias && crossScript && title >= 0.98 && difference <= 2500 && (album >= 0.75 || distinctive)
+  // A distinctive title can compensate for missing album metadata. When both
+  // releases are named, conflicting album names and near-equal timings do not prove
+  // that the two artist credits describe the same performer.
+  const albumCorroborates = album >= 0.75 || (distinctive && (!songAlbum(song) || !candidate.album?.name))
+  const crossLanguage = !reviewedPointer && !primaryHasAlias && crossScript && title >= 0.98 &&
+    difference <= 2500 && albumCorroborates
   // A release can omit a language label in its track title. Only use verified
   // metadata for a matching fingerprint, and preserve any explicit edition.
   const targetLanguage = languageEdition(candidate.name) || learned?.target.language || ''
