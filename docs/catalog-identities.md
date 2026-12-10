@@ -2,6 +2,14 @@
 
 这里只记录公开曲目元数据与身份依据，不包含账号、Cookie、令牌或密钥。公开页面存在不代表当前账号所在地区可播放；每次真实同步仍经过 Spotify 可播放性与匹配检查。
 
+## 2026-12-10 演唱署名和带语言说明的译名
+
+- 早去早回、最愛、魅せられて的网易云署名分别对应 Kit Chan、Yoshie Kashiwabara 和 Judy Ongg。对应关系可用于同一艺人的其他录音，仍由标题、时长及版本检查决定匹配。[早去早回](https://open.spotify.com/track/7oqV65wcgvN415ya7U4JHD) · [柏原芳恵的精选专辑](https://www.universal-music.co.jp/kashiwabara-yoshie/products/upcy-90260/) · [翁倩玉的原唱版本](https://open.spotify.com/track/31U2m8Be837hHE5RqtWEKf)
+- 王若琳的《Love is Calling Me》在另一目录使用《魅せられて (愛的迷戀 日文版)》。只有日文标题与源曲已有译名完全一致、演唱署名一致、专辑对应且时长差不超过 250 ms，才会接受这类附注。显式语言冲突、伴奏和其他艺人的版本仍会被排除。[索尼唱片曲目](https://www.sonymusic.com.tw/album/love-is-calling-me/)
+- 《Love Squall》的两个目录都在标题里标注中納良恵参与演唱，目标曲目的结构化署名也列出她。允许原声带在该录音上将作曲家或乐队列在演唱者之前，条件是双方点名同一位演唱者、专辑对应且时长差不超过 250 ms。[VAP 曲目和署名](https://www.vap.co.jp/ohno/discography/vpcg-84918.html)
+
+这五首在保存候选的离线回放中均通过，目录调用数为 7 次。原同步尝试为 56 次。后续同步仍会复查曲目在账号地区的可用性。
+
 ## 2026-10-16：混合 CV 名单、版本后缀与七首定向补查
 
 补跑前当天已成功 20/30。此次只选择下表七首，复用当天 20 首已确认 URI；雨声慢、prodjaded 的 type beat、別れ1940 三首缺少可信目录对应，保留原未匹配结果，不重新搜索。不改变调度、歌单名或自定义封面。

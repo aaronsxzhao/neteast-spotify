@@ -106,6 +106,9 @@ const SCOPED_TITLES = new Map([
 // Public catalog pointers are retrieval hints, NOT confirmed account-market
 // matches. Verify availability and run normal scoring on every fresh sync.
 const CATALOG_HINTS = new Map([
+  ['1400462554', { name: 'Love is Calling Me', artist: '王若琳', trackId: '4hUn0nNKi5O8RCPTfNGB4E' }],
+  ['303014', { name: '魅せられて', artist: '翁倩玉', trackId: '31U2m8Be837hHE5RqtWEKf' }],
+  ['488093', { name: 'Love Squall feat. 中納良恵（from EGO-WRAPPIN’）', artist: '中納良恵', trackId: '4DivjROvOae7Go0jS3PxxP' }],
   ['27158959', { name: 'Come Back To Me', artist: '宇多田ヒカル', trackId: '5wwiq5TX0bFx4MrR2l9kc0' }],
   ['1984474579', { name: '行走的鱼', artist: '徐佳莹', trackId: '5EvVYm1CnsyMuXtFnGQKH9' }],
   ['156736', { name: '泪桥', artist: '伍佰 & China Blue', trackId: '0NAcDn6U2GB2Arhspmh38S' }],
@@ -196,6 +199,10 @@ const DIFFERENT_RECORDINGS = new Map([
 ])
 
 const ARTIST_ALIASES = new Map([
+  ['陈洁仪', ['Kit Chan']],
+  ['柏原芳恵', ['Yoshie Kashiwabara']],
+  ['翁倩玉', ['Judy Ongg', 'ジュディ・オング']],
+  ['中納良恵', ['Yoshie Nakano']],
   ['岩崎宏美', ['Hiromi Iwasaki']],
   ['関取花', ['Hana Sekitori']],
   ['石川さゆり', ['Sayuri Ishikawa']],
@@ -318,6 +325,8 @@ const artistAliasCache = new Map()
 // corroborate recording identity but never replace full artist/CV validation.
 const ALBUM_ALIASES = new Map([
   ['TVアニメ「アマガミSS」ENDING THEME COLLECTION', ['TV Anime "Amagami SS" (Ending Theme Collection)']],
+  ['ルパン三世 血の刻印 ～永遠のmermaid～　オリジナル・サウンドトラック 「Eternal Mermaid」',
+    ['LUPIN THE THIRD Blood Seal, Eternal Mermaid']],
 ])
 
 export function songAlbumNames(song) {
@@ -556,6 +565,31 @@ function voiceRoster(credits) {
   return { hasCast: cast.some(Boolean), names: parts.map((name, index) => cast[index] || name) }
 }
 
+function featuredCredit(value) {
+  const parts = String(value).normalize('NFKC').match(/\s+(?:feat(?:uring)?|ft)\.?\s+([^(),&、/]+?)(?:\s*\(from\s+([^()]+)\))?\s*$/iu)
+  return parts ? { name: parts[1].trim(), group: normalize(parts[2]) } : null
+}
+
+function exactRelease(song, candidate) {
+  const target = normalize(candidate.album?.name)
+  return Boolean(target && songAlbumNames(song).some(name => normalize(name) === target))
+}
+
+function corroboratedSoundtrackVocalist(song, candidate, sourceNames, manual) {
+  const source = featuredCredit(song.name)
+  const target = featuredCredit(candidate.name)
+  if (!source || !target || source.group !== target.group || !exactRelease(song, candidate)) return false
+  const identity = value => [value, ...(manual ? catalogAliases(ARTIST_ALIASES, value) : [])].map(normalize)
+  if (![source, target].every(credit => identity(credit.name).some(name => sourceNames.includes(name)))) return false
+  // Both titles explicitly identify the vocalist. Spotify must also credit
+  // that singer separately; a guest shared with an unrelated track is not enough.
+  return (candidate.artists || []).slice(1).filter(({ name }) => {
+    const credit = String(name).normalize('NFKC').match(/^([^()]+?)(?:\s*\(from\s+([^()]+)\))?$/iu)
+    return credit && (!credit[2] || normalize(credit[2]) === target.group) &&
+      identity(credit[1].trim()).some(alias => sourceNames.includes(alias))
+  }).length === 1
+}
+
 function corroboratedCredit(song, candidate, { title, album, difference, manual }) {
   if (title < 0.98 || album < 0.98 || difference > 2500) return null
   const reviewed = manual && VERIFIED_ROSTERS.get(String(song.id))
@@ -576,6 +610,8 @@ function corroboratedCredit(song, candidate, { title, album, difference, manual 
   const source = (song.ar || song.artists || []).map(artist => metadataNames(artist)
     .flatMap(name => [name, ...(manual ? catalogAliases(ARTIST_ALIASES, name) : [])]).flatMap(artistIdentityNames).map(normalize))
   const targets = (candidate.artists || []).map(artist => artist.name)
+  if (difference <= 250 && source.length === 1 && targets.length > 1 &&
+    corroboratedSoundtrackVocalist(song, candidate, source[0], manual)) return 'corroborated-soundtrack-vocalist'
   const cast = voiceRoster(targets)
   if (!voiceRoster(songArtists(song)).hasCast && cast.hasCast && cast.names.length === source.length && source.length) {
     const used = new Set()
@@ -749,11 +785,35 @@ function sameMedleyAlbum(song, candidate) {
 }
 
 const LANGUAGE_LABEL = /^(English|Japanese|Korean|Chinese|Mandarin|Cantonese)\s+(?:ver\.?|version|mix)$/i
+const LOCAL_LANGUAGE_LABELS = {
+  日文: 'japanese', 日語: 'japanese', 日语: 'japanese', 日本語: 'japanese',
+  韓文: 'korean', 韩文: 'korean', 韓語: 'korean', 韩语: 'korean',
+  中文: 'chinese', 國語: 'mandarin', 国语: 'mandarin', 粵語: 'cantonese', 粤语: 'cantonese',
+  英文: 'english', 英語: 'english', 英语: 'english',
+}
+
+function localizedLanguageLabel(label) {
+  const token = label.match(/(?:^|\s)([\p{Script=Han}]{2,3})版$/u)?.[1]
+  return Object.hasOwn(LOCAL_LANGUAGE_LABELS, token) ? LOCAL_LANGUAGE_LABELS[token] : ''
+}
 
 function languageEdition(value) {
   const full = String(value).normalize('NFKC')
   const labels = [...full.matchAll(/\(([^()]*)\)|\[([^\[\]]*)\]|\s[-–—]\s*([^()]+)$/gu)]
-  return labels.map(parts => LANGUAGE_LABEL.exec((parts[1] ?? parts[2] ?? parts[3] ?? '').trim())?.[1]?.toLowerCase()).filter(Boolean).sort().join('|')
+  return labels.map(parts => {
+    const label = (parts[1] ?? parts[2] ?? parts[3] ?? '').trim()
+    return LANGUAGE_LABEL.exec(label)?.[1]?.toLowerCase() || localizedLanguageLabel(label)
+  }).filter(Boolean).sort().join('|')
+}
+
+function annotatedJapaneseTitle(song, candidate) {
+  const target = String(candidate.name).normalize('NFKC').match(/^([^()]+)\s*\(([^()]+)\)\s*$/u)
+  if (!target || localizedLanguageLabel(target[2]) !== 'japanese' ||
+    !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(target[1])) return false
+  // The source explicitly supplies the Japanese title in its metadata. A
+  // matching release, performer and near-identical timing are required by the caller.
+  const title = normalize(target[1])
+  return titleMetadata(song).some(name => name !== song.name && normalize(name) === title)
 }
 
 function canonicalLanguageTitle(value) {
@@ -968,6 +1028,13 @@ function evidence(song, candidate, options) {
     title = Math.max(title, 0.98)
   }
   const matchingCredits = completeRoster || (primaryMatch && songArtists(song).length === 1 && spotifyArtists.length === 1)
+  const sourceLanguage = languageEdition(song.name)
+  const japaneseTitleCorroborated = difference <= 250 && matchingCredits &&
+    (!sourceLanguage || sourceLanguage === 'japanese') && exactRelease(song, candidate) && annotatedJapaneseTitle(song, candidate)
+  if (japaneseTitleCorroborated) {
+    titleEvidence = 'corroborated-localized-title'
+    title = 1
+  }
   const sourcePart = numberedPart(song.name)
   const targetPart = sourcePart && numberedPart(candidate.name)
   const sameSeries = Boolean(targetPart && sourcePart[1] === targetPart[1])
@@ -1024,7 +1091,7 @@ function evidence(song, candidate, options) {
   // metadata for a matching fingerprint, and preserve any explicit edition.
   const targetLanguage = languageEdition(candidate.name) || learned?.target.language || ''
   const versionMismatch = recordingKinds(song.name, songAlbum(song)) !== recordingKinds(candidate.name, candidate.album?.name) ||
-    languageEdition(song.name) !== targetLanguage ||
+    (sourceLanguage !== targetLanguage && !(japaneseTitleCorroborated && targetLanguage === 'japanese')) ||
     directorEdition(song.name) !== directorEdition(candidate.name) || animeEdition(song.name) !== animeEdition(candidate.name) || medleyConflict ||
     Boolean(DIFFERENT_RECORDINGS.get(String(song.id))?.has(candidate.id))
   const sourceCredits = song.ar || song.artists || []

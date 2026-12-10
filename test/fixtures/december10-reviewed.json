@@ -1,0 +1,336 @@
+[
+  {
+    "source": {
+      "id": 110669,
+      "name": "早去早回",
+      "ar": [
+        {
+          "name": "陈洁仪"
+        }
+      ],
+      "al": {
+        "name": "林夕字传2"
+      },
+      "dt": 283973,
+      "tns": []
+    },
+    "candidate": {
+      "id": "7oqV65wcgvN415ya7U4JHD",
+      "name": "早去早回",
+      "artists": [
+        {
+          "name": "Kit Chan"
+        }
+      ],
+      "album": {
+        "name": "最好"
+      },
+      "duration_ms": 283852,
+      "is_playable": true
+    },
+    "rivals": [
+      {
+        "id": "2dNRLXKwXQOt6OHEAAPBEs",
+        "name": "早去早回",
+        "artists": [
+          {
+            "name": "Kit Chan"
+          }
+        ],
+        "album": {
+          "name": "就是陈洁仪演唱会"
+        },
+        "duration_ms": 236346,
+        "is_playable": true
+      },
+      {
+        "id": "5oSsHGPX8cxUTOfqDLUSzz",
+        "name": "早去早回",
+        "artists": [
+          {
+            "name": "Kit Chan"
+          },
+          {
+            "name": "趙增熹"
+          }
+        ],
+        "album": {
+          "name": "傾城 (陳潔儀 X 趙增熹 音樂會)"
+        },
+        "duration_ms": 261986,
+        "is_playable": true
+      }
+    ],
+    "searchArtist": "Kit Chan",
+    "expectedQueries": 2,
+    "previousQueries": 10
+  },
+  {
+    "source": {
+      "id": 1400462554,
+      "name": "Love is Calling Me",
+      "ar": [
+        {
+          "name": "王若琳"
+        }
+      ],
+      "al": {
+        "name": "爱的呼唤"
+      },
+      "dt": 194049,
+      "tns": [
+        "魅せられて"
+      ]
+    },
+    "candidate": {
+      "id": "4hUn0nNKi5O8RCPTfNGB4E",
+      "name": "魅せられて (愛的迷戀 日文版)",
+      "artists": [
+        {
+          "name": "Joanna Wang"
+        }
+      ],
+      "album": {
+        "name": "愛的呼喚"
+      },
+      "duration_ms": 193986,
+      "is_playable": true
+    },
+    "rivals": [
+      {
+        "id": "0bKIxikTmNanssxawxJiG2",
+        "name": "Love is Calling Me",
+        "artists": [
+          {
+            "name": "Anointing"
+          }
+        ],
+        "album": {
+          "name": "Anointing Worship Camp 2021 Chapter 1"
+        },
+        "duration_ms": 362625,
+        "is_playable": true
+      },
+      {
+        "id": "0L8LzQeQiSboAiv7ewqRkL",
+        "name": "魅せられて",
+        "artists": [
+          {
+            "name": "Judy Ongg"
+          }
+        ],
+        "album": {
+          "name": "白の幻想"
+        },
+        "duration_ms": 219066,
+        "is_playable": true
+      }
+    ],
+    "searchArtist": null,
+    "expectedQueries": 1,
+    "previousQueries": 16
+  },
+  {
+    "source": {
+      "id": 599055,
+      "name": "最愛",
+      "ar": [
+        {
+          "name": "柏原芳恵"
+        }
+      ],
+      "al": {
+        "name": "最愛"
+      },
+      "dt": 286733,
+      "tns": []
+    },
+    "candidate": {
+      "id": "5qEBjeHHYGPh3JEcj3hyYq",
+      "name": "最愛",
+      "artists": [
+        {
+          "name": "Yoshie Kashiwabara"
+        }
+      ],
+      "album": {
+        "name": "～ 45th Anniversary ～ YOSHIE SELECTION ALL TIME BEST (UM EDITION)"
+      },
+      "duration_ms": 288493,
+      "is_playable": true
+    },
+    "rivals": [
+      {
+        "id": "6LELPz2rlDX5R7LyCjF5pu",
+        "name": "最愛",
+        "artists": [
+          {
+            "name": "Vivian Chow"
+          }
+        ],
+        "album": {
+          "name": "最愛"
+        },
+        "duration_ms": 265440,
+        "is_playable": true
+      },
+      {
+        "id": "3iPB7P5NCYJEtgf7EHKp7s",
+        "name": "最愛",
+        "artists": [
+          {
+            "name": "Vivian Chow"
+          }
+        ],
+        "album": {
+          "name": "回憶從今天開始"
+        },
+        "duration_ms": 265800,
+        "is_playable": true
+      }
+    ],
+    "searchArtist": "Yoshie Kashiwabara",
+    "expectedQueries": 2,
+    "previousQueries": 9
+  },
+  {
+    "source": {
+      "id": 303014,
+      "name": "魅せられて",
+      "ar": [
+        {
+          "name": "翁倩玉"
+        }
+      ],
+      "al": {
+        "name": "翁倩玉精选特辑"
+      },
+      "dt": 222145,
+      "tns": [
+        "为你着迷"
+      ]
+    },
+    "candidate": {
+      "id": "31U2m8Be837hHE5RqtWEKf",
+      "name": "魅せられて",
+      "artists": [
+        {
+          "name": "Judy Ongg"
+        }
+      ],
+      "album": {
+        "name": "GOLDEN☆BEST ジュディ・オング Sony Music Years 1973〜1983"
+      },
+      "duration_ms": 222093,
+      "is_playable": true
+    },
+    "rivals": [
+      {
+        "id": "4adUlWJJeqiJA35DiopFQf",
+        "name": "魅せられて",
+        "artists": [
+          {
+            "name": "Judy Ongg"
+          }
+        ],
+        "album": {
+          "name": "GOLDEN☆BEST ジュディ・オング　蓮の花"
+        },
+        "duration_ms": 221626,
+        "is_playable": true
+      },
+      {
+        "id": "0MzAwM5HyGGQBaO94Ox6US",
+        "name": "魅せられて",
+        "artists": [
+          {
+            "name": "Judy Ongg"
+          }
+        ],
+        "album": {
+          "name": "999 Best ジュディ・オング"
+        },
+        "duration_ms": 222240,
+        "is_playable": true
+      }
+    ],
+    "searchArtist": null,
+    "expectedQueries": 1,
+    "previousQueries": 12
+  },
+  {
+    "source": {
+      "id": 488093,
+      "name": "Love Squall feat. 中納良恵（from EGO-WRAPPIN’）",
+      "ar": [
+        {
+          "name": "中納良恵"
+        }
+      ],
+      "al": {
+        "name": "ルパン三世 血の刻印 ～永遠のmermaid～　オリジナル・サウンドトラック 「Eternal Mermaid」"
+      },
+      "dt": 302640,
+      "tns": []
+    },
+    "candidate": {
+      "id": "4DivjROvOae7Go0jS3PxxP",
+      "name": "Love Squall feat. Yoshie Nakano (from EGO-WRAPPIN’)",
+      "artists": [
+        {
+          "name": "Yuji Ohno & Lupintic Five with Friends"
+        },
+        {
+          "name": "Yuji Ohno"
+        },
+        {
+          "name": "Yoshie Nakano (from EGO-WRAPPIN')"
+        }
+      ],
+      "album": {
+        "name": "LUPIN THE THIRD Blood Seal, Eternal Mermaid"
+      },
+      "duration_ms": 302640,
+      "is_playable": true
+    },
+    "rivals": [
+      {
+        "id": "0pPb7oRqU4F9pnE6mOQFFv",
+        "name": "Love Squall",
+        "artists": [
+          {
+            "name": "Yuji Ohno Trio & Friends"
+          },
+          {
+            "name": "Yuji Ohno"
+          }
+        ],
+        "album": {
+          "name": "LUPIN THE THIRD JAZZ ー Christmas"
+        },
+        "duration_ms": 304567,
+        "is_playable": true
+      },
+      {
+        "id": "2afZnhslY6E15fNhdjrT4M",
+        "name": "Love Squall",
+        "artists": [
+          {
+            "name": "Yuji Ohno & Lupintic Five with Friends"
+          },
+          {
+            "name": "Yuji Ohno"
+          }
+        ],
+        "album": {
+          "name": "ANOTHER PAGE"
+        },
+        "duration_ms": 312720,
+        "is_playable": true
+      }
+    ],
+    "searchArtist": null,
+    "expectedQueries": 1,
+    "previousQueries": 9
+  }
+]
