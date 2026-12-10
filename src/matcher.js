@@ -196,6 +196,13 @@ const DIFFERENT_RECORDINGS = new Map([
 ])
 
 const ARTIST_ALIASES = new Map([
+  ['岩崎宏美', ['Hiromi Iwasaki']],
+  ['関取花', ['Hana Sekitori']],
+  ['石川さゆり', ['Sayuri Ishikawa']],
+  ['羊毛とおはな', ['YOUMOU TO OHANA']],
+  ['柿原朱美', ['AK Akemi Kakihara', 'Akemi Kakihara']],
+  ['杏里', ['Anri']],
+  ['白石まるみ', ['Marumi Shiraishi']],
   ['黑裙子', ['The Black Skirts', '검정치마']],
   ['河合その子', ['Sonoko Kawai']],
   ['ハンバートハンバート', ['Humbert Humbert']],
@@ -331,8 +338,13 @@ function albumTitleVariants(song, value) {
   return unique(variants)
 }
 
+const normalizedNames = new Map()
+
 export function normalize(value = '') {
-  return toSimplified(String(value))
+  const input = String(value)
+  const cached = normalizedNames.get(input)
+  if (cached !== undefined) return cached
+  const normalized = toSimplified(input)
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(EDITION_WORDS, ' ')
@@ -341,6 +353,11 @@ export function normalize(value = '') {
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
     .toLowerCase()
+  if (input.length <= 512) {
+    if (normalizedNames.size >= 8192) normalizedNames.delete(normalizedNames.keys().next().value)
+    normalizedNames.set(input, normalized)
+  }
+  return normalized
 }
 
 function bigrams(value) {
@@ -929,12 +946,12 @@ function evidence(song, candidate, options) {
       artist = Math.max(artist, ...artistIdentityNames(left).flatMap(credit => artistIdentityNames(right).map(target => similarity(credit, target))))
     }
   }
-  if (sameCompleteRoster(songArtists(song), spotifyArtists, artistOptions?.manual !== false)) artist = 1
+  const completeRoster = sameCompleteRoster(songArtists(song), spotifyArtists, artistOptions?.manual !== false)
+  if (completeRoster) artist = 1
   const primary = primaryArtistNames(song, artistOptions)
   let primaryMatch = artistIdentityNames(spotifyArtists[0]).some(name => primary.includes(normalize(name)))
   const primarySimilarity = Math.max(0, ...primary.flatMap(name =>
     artistIdentityNames(spotifyArtists[0]).map(other => similarity(name, other))))
-  const completeRoster = sameCompleteRoster(songArtists(song), spotifyArtists, artistOptions?.manual !== false)
   // A shared guest is not proof that this is the source artist's recording.
   // Reordered complete collaboration rosters are still allowed.
   let guestOnly = primarySimilarity < 0.85 && !completeRoster && artist >= 0.85
@@ -1119,8 +1136,12 @@ function strongerSourceEvidence(best, rival) {
 }
 
 export function pickBestMatch(song, candidates, threshold = 0.68, options = {}) {
+  return rankCandidates(song, candidates, threshold, candidate => evidence(song, candidate, options))
+}
+
+function rankCandidates(song, candidates, threshold, evaluate) {
   const ranked = candidates.filter((candidate) => candidate && candidate.is_playable !== false)
-    .map((candidate) => ({ candidate, ...evidence(song, candidate, options) }))
+    .map((candidate) => ({ candidate, ...evaluate(candidate) }))
     .filter((match) => match.eligible && match.score >= threshold)
     .sort((left, right) => right.score - left.score || left.difference - right.difference ||
       String(left.candidate.id).localeCompare(String(right.candidate.id)))
@@ -1198,6 +1219,14 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
   const candidates = new Map()
   const searched = new Set()
   const evidenceSeen = new Set()
+  const fullEvidence = new WeakMap()
+  const metadataEvidence = new WeakMap()
+  const evaluate = (candidate, manual = true) => {
+    const scores = manual ? fullEvidence : metadataEvidence
+    if (!scores.has(candidate)) scores.set(candidate, evidence(song, candidate, { manual, artistManual: true }))
+    return scores.get(candidate)
+  }
+  const best = (pool, manual = true) => rankCandidates(song, pool, 0.68, candidate => evaluate(candidate, manual))
   let queryCount = 0
   let catalogQueryCount = 0
   let albumTraversalChecked = false
@@ -1226,12 +1255,12 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
       const previous = candidates.get(key)
       // A search response without availability must not erase a known denial
       // for the same Spotify ID. An explicitly playable relink/reissue can win.
-      const merged = previous?.is_playable === false && candidate.is_playable !== true
-        ? { ...candidate, is_playable: false } : candidate
+      const merged = { ...candidate }
+      if (previous?.is_playable === false && candidate.is_playable !== true) merged.is_playable = false
       // Ignore artwork, popularity and response-shape churn. Count only a new
       // plausible candidate or an improvement in actual matching evidence.
-      const before = previous && evidence(song, previous, { manual: true })
-      const after = evidence(song, merged, { manual: true })
+      const before = previous && evaluate(previous)
+      const after = evaluate(merged)
       const plausible = after.title >= 0.78 || after.artist >= 0.85 || after.albumSimilarity >= 0.9
       // A new ID for another equally weak cover is not improved identity
       // evidence. Keep it for ambiguity checks, but do not reset stagnation.
@@ -1257,7 +1286,7 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
   const confident = (stage, earlyExit = false) => {
     // Known artist identities can resolve an already-retrieved candidate now;
     // translated/manual TITLE searches still remain a last resort.
-    const match = pickBestMatch(song, [...candidates.values()], 0.68, { manual: stage.manual, artistManual: true })
+    const match = best([...candidates.values()], stage.manual)
     const samePrimary = match?.primaryMatch
     // Album names may differ on a compilation. A unique strict same-primary
     // match with exact title and near-exact duration does not need more queries.
@@ -1305,13 +1334,13 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
     if (stage.name === 'album' && findAlbumTracks) {
       albumTraversalChecked = true
       addCandidates(await findAlbumTracks(song, { takeQuery: () => takeQuery('album-traversal') }))
-      const found = pickBestMatch(song, [...candidates.values()], 0.68, { manual: false, artistManual: true })
+      const found = best([...candidates.values()], false)
       if (found) return finish({ ...found, searchStage: 'album-traversal' })
     }
     // Re-score retrieved candidates with curated names before spending more
     // requests. Aliases remain a last resort, after every metadata stage.
     if (stage.manual) {
-      const existing = pickBestMatch(song, [...candidates.values()], 0.68, { manual: true })
+      const existing = best([...candidates.values()])
       if (existing) return finish({ ...existing, searchStage: stage.name })
       // All metadata stages already failed. Reuse the retrieved pool with the
       // reviewed identities before issuing any more alias/version searches.
@@ -1339,7 +1368,7 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
     }
     // Assess the whole stage, not the first vaguely plausible search result.
     const pool = [...candidates.values()]
-    const match = pickBestMatch(song, pool, 0.68, { manual: stage.manual, artistManual: true })
+    const match = best(pool, stage.manual)
     // An artist-filtered query may still return unrelated credits. Broaden the
     // search before choosing a cross-language match so rivals can be compared.
     if (match?.crossLanguage && stage.name === 'metadata') continue
@@ -1352,7 +1381,7 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
         // Before settling for a different edition, re-score the SAME pool with
         // verified credits. No extra search: a closer known recording may
         // already be present under a localized or source-scoped band credit.
-        const reviewed = pickBestMatch(song, pool, 0.68, { manual: true }) || pickAlternateVersion(song, pool)
+        const reviewed = best(pool) || pickAlternateVersion(song, pool)
         return finish(reviewed ? { ...reviewed, searchStage: reviewed.searchStage || 'verified-pool' } : alternate)
       }
     }
@@ -1378,7 +1407,7 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
       if (definite) return definite
     }
     // New retrieval might find an exact edition after all: still prefer it.
-    const strict = pickBestMatch(song, [...candidates.values()])
+    const strict = best([...candidates.values()])
     if (strict) return finish({ ...strict, searchStage: 'second-pass-strict' })
     const alternate = pickAlternateVersion(song, [...candidates.values()])
     if (alternate) return finish(alternate)
@@ -1391,7 +1420,7 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
   // Leave these strong-but-blocked candidates for review, not a forced match
   // or a claim of catalog absence. Pure retrieval misses retain recovery.
   identityReviewRequired = [...candidates.values()].some(candidate => {
-    const item = evidence(song, candidate, { manual: true })
+    const item = evaluate(candidate)
     return candidate.is_playable !== false && item.title >= 0.98 && item.difference <= 2500 &&
       item.rejectionReasons.some(reason => ['artist-identity', 'guest-only-identity'].includes(reason))
   })
@@ -1420,7 +1449,7 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
       if (stagnant >= 2 || (candidates.size && recoveryStagnant >= 2)) break
     }
     const pool = [...candidates.values()]
-    const match = pickBestMatch(song, pool) || (allowAlternateVersions && pickAlternateVersion(song, pool))
+    const match = best(pool) || (allowAlternateVersions && pickAlternateVersion(song, pool))
     if (match) return finish({ ...match, searchStage: match.searchStage || 'budget-recovery' })
     if (candidates.size && recoveryStagnant >= 2) {
       queryLimitsApplied = true
@@ -1442,15 +1471,15 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
       ...(knownTrackStatus === 'unplayable' ? ['known-recording-unplayable'] : []),
       ...(knownTrackStatus === 'availability-unknown' ? ['known-availability-unconfirmed'] : []),
       ...([...candidates.values()].some(c => {
-        const item = evidence(song, c, { manual: true })
+        const item = evaluate(c)
         return c.is_playable !== false && item.primaryMatch && item.title < 0.78 && item.difference <= 2500
       }) ? ['title-translation-unconfirmed'] : []),
-      ...([...candidates.values()].some(c => evidence(song, c, { manual: true }).rejectionReasons.includes('artist-identity')) ? ['artist-identity-unconfirmed'] : []),
+      ...([...candidates.values()].some(c => evaluate(c).rejectionReasons.includes('artist-identity')) ? ['artist-identity-unconfirmed'] : []),
     ],
-    reason: [...candidates.values()].some(candidate => candidate.is_playable !== false && evidence(song, candidate, { manual: true }).eligible) ? 'ambiguous-recordings' : candidates.size ? 'no-eligible-candidate' : 'no-results',
+    reason: [...candidates.values()].some(candidate => candidate.is_playable !== false && evaluate(candidate).eligible) ? 'ambiguous-recordings' : candidates.size ? 'no-eligible-candidate' : 'no-results',
     queryCount, candidateCount: candidates.size,
     candidates: [...candidates.values()].map((candidate) => ({
-      ...evidence(song, candidate, { manual: true }), id: candidate.id, name: candidate.name,
+      ...evaluate(candidate), id: candidate.id, name: candidate.name,
       artists: (candidate.artists || []).map((artist) => artist.name), album: candidate.album?.name,
       durationMs: candidate.duration_ms,
     })).sort((a, b) => b.score - a.score).slice(0, 5),

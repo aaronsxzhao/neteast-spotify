@@ -8,4 +8,6 @@ test('whole-hour morning checks and quarter-hour recovery use the same schedule 
   assert.match(text, /cron: '5,20,35,50 \* \* \* \*'/)
   assert.match(text, /RECOVERY_ONLY:.*github.event.schedule == '5,20,35,50 \* \* \* \*'/)
   assert.match(text, /cancel-in-progress: false/)
+  assert.match(text, /run: node src\/cloud-run\.js --preflight/)
+  assert.equal([...text.matchAll(/if: steps\.preflight\.outputs\.proceed != 'false'/g)].length, 3)
 })

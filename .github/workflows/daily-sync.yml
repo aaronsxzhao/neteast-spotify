@@ -59,14 +59,26 @@ jobs:
         id: setup_node
         with:
           node-version: '22'
+      - name: Check whether scheduled sync is due
+        id: preflight
+        if: github.event_name == 'schedule'
+        env:
+          DAILY_RELAY_CONFIG: ${{ secrets.DAILY_RELAY_CONFIG }}
+          DAILY_RELAY_STATE_KEY: ${{ secrets.DAILY_RELAY_STATE_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RECOVERY_ONLY: ${{ github.event.schedule == '5,20,35,50 * * * *' }}
+        run: node src/cloud-run.js --preflight
       - name: Install dependencies
         id: install
+        if: steps.preflight.outputs.proceed != 'false'
         run: npm install --global pnpm@9.15.9
       - name: Select and test sync runtime
         id: tests
+        if: steps.preflight.outputs.proceed != 'false'
         run: node scripts/prepare-cloud-runtime.js
       - name: Sync existing playlist
         id: sync_app
+        if: steps.preflight.outputs.proceed != 'false'
         working-directory: ${{ steps.tests.outputs.directory }}
         env:
           DAILY_RELAY_CONFIG: ${{ secrets.DAILY_RELAY_CONFIG }}
@@ -84,6 +96,7 @@ jobs:
           START_OUTCOME: ${{ steps.audit_start.outcome }}
           CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
           SETUP_OUTCOME: ${{ steps.setup_node.outcome }}
+          PREFLIGHT_OUTCOME: ${{ steps.preflight.outcome }}
           INSTALL_OUTCOME: ${{ steps.install.outcome }}
           TEST_OUTCOME: ${{ steps.tests.outcome }}
           SYNC_OUTCOME: ${{ steps.sync_app.outcome }}
@@ -92,7 +105,7 @@ jobs:
           const fs = require('node:fs');
           const record = { event: 'workflow-end', at: new Date().toISOString(),
             jobStatus: process.env.JOB_STATUS, steps: {} };
-          for (const name of ['START', 'CHECKOUT', 'SETUP', 'INSTALL', 'TEST', 'SYNC']) {
+          for (const name of ['START', 'CHECKOUT', 'SETUP', 'PREFLIGHT', 'INSTALL', 'TEST', 'SYNC']) {
             record.steps[name.toLowerCase()] = process.env[name + '_OUTCOME'] || 'unknown';
           }
           console.log('DAILY_RELAY_AUDIT ' + JSON.stringify(record));

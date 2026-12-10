@@ -77,6 +77,26 @@ test('a failed playlist write resumes with no repeated searches; changed source 
   assert.ok(searches > beforeChange)
 })
 
+test('metadata failure resumes after the confirmed item write', async () => {
+  const remote = { text: null, async load() { return this.text }, async save(text) { this.text = text } }
+  let replaces = 0
+  let metadata = 0
+  const spotify = {
+    async searchTracks() { return sources.map(candidate) },
+    async replacePlaylist() { replaces++ },
+    async updatePlaylist() { if (++metadata === 1) throw new Error('metadata failed') },
+  }
+  const first = new CloudStore(config, key, remote)
+  await first.load()
+  await assert.rejects(new SyncService(first, spotify, async () => sources).run(), /metadata failed/)
+  const resumed = new CloudStore(config, key, remote)
+  await resumed.load()
+  const result = await new SyncService(resumed, spotify, async () => sources).run()
+  assert.equal(result.matchedCount, 2)
+  assert.equal(replaces, 1)
+  assert.equal(metadata, 2)
+})
+
 test('local direct sync during a safety pause makes no NetEase requests', async () => {
   const store = new CloudStore(config, key, { async save() {}, async load() {} })
   store.state.spotify.retryNotBefore = Date.now() + 60000

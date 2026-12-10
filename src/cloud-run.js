@@ -1,9 +1,8 @@
 import { appendFile, readFile } from 'node:fs/promises'
 import { CloudStore, GitHubState, parseConfig } from './cloud-state.js'
 import { SpotifyClient, spotifyFetch } from './spotify.js'
-import { SyncService, dateInTimezone, hourInTimezone } from './sync.js'
-import { getDailyRecommendations } from './netease.js'
-import { runCloudSync, cloudRunSummary } from './cloud-policy.js'
+import { dateInTimezone, hourInTimezone } from './config.js'
+import { cloudGate, runCloudSync, cloudRunSummary } from './cloud-policy.js'
 import { migrateRequestBudget } from './request-safety.js'
 import { createCloudAudit } from './cloud-audit.js'
 import { safeFailureDetails } from './sync-errors.js'
@@ -35,8 +34,29 @@ async function main() {
   const remote = new GitHubState({ repository: process.env.GITHUB_REPOSITORY, token: process.env.GITHUB_TOKEN, commit: process.env.GITHUB_SHA,
     onDiagnostic: fields => audit('state-storage', fields) })
   const store = new CloudStore(config, process.env.DAILY_RELAY_STATE_KEY, remote)
+  const options = {
+    force: process.env.FORCE_SYNC === 'true',
+    scheduledTrigger: process.env.GITHUB_EVENT_NAME === 'schedule',
+    recoveryOnly: process.env.RECOVERY_ONLY === 'true',
+    retryUnmatched: process.env.RETRY_UNMATCHED === 'true',
+    retrySourceIds: (process.env.RETRY_SOURCE_IDS || '').split(',').map(id => id.trim()).filter(Boolean),
+    onDecision: details => audit('policy-decision', details),
+  }
   progress({ phase: 'state-load' })
-  await store.load()
+  const preflight = process.argv.includes('--preflight')
+  await store.load({ readOnly: preflight })
+  if (preflight) {
+    const gate = cloudGate(store.state, { ...options, applyBudgetMigration: true })
+    audit('preflight-result', { result: gate.skipped ? 'skipped' : 'eligible', reason: gate.reason, retryAt: gate.retryAt })
+    audit('state-request-metrics', remote.stats)
+    if (gate.skipped) {
+      const summary = cloudRunSummary(gate)
+      console.log(summary)
+      if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`)
+    }
+    await appendFile(process.env.GITHUB_OUTPUT, `proceed=${!gate.skipped}\n`)
+    return
+  }
   progress({ phase: 'state-migration' })
   await migrateRequestBudget(store)
   mask(store.state.spotify.refreshToken)
@@ -52,6 +72,8 @@ async function main() {
   const build = await readFile(new URL('../daily-relay-build.json', import.meta.url), 'utf8')
     .then(JSON.parse).catch(error => { if (error.code === 'ENOENT') return {}; throw error })
   const runtime = { version: build.version, sourceCommit: build.sourceCommit || process.env.GITHUB_SHA }
+  const { SyncService } = await import('./sync.js')
+  const { getDailyRecommendations } = await import('./netease.js')
   const sync = new SyncService(store, spotify, async (cookie) => {
     // The upstream library logs raw error objects/cookies. This standalone job
     // emits only our sanitized failure, never the provider's debug payload.
@@ -61,21 +83,16 @@ async function main() {
     try { return await getDailyRecommendations(cookie) }
     finally { methods.forEach((name, index) => { console[name] = originals[index] }) }
   }, progress, runtime)
-  const force = process.env.FORCE_SYNC === 'true'
   progress({ phase: 'policy', date: dateInTimezone(store.state.settings.timezone),
     localHour: hourInTimezone(store.state.settings.timezone), timezone: store.state.settings.timezone,
     lastSyncedDate: store.state.sync.lastSyncedDate })
   let run
-  try { run = await runCloudSync(sync, {
-    force, scheduledTrigger: process.env.GITHUB_EVENT_NAME === 'schedule', recoveryOnly: process.env.RECOVERY_ONLY === 'true',
-    retryUnmatched: process.env.RETRY_UNMATCHED === 'true',
-    retrySourceIds: (process.env.RETRY_SOURCE_IDS || '').split(',').map(id => id.trim()).filter(Boolean),
-    onDecision: details => audit('policy-decision', details),
-  }) } finally {
+  try { run = await runCloudSync(sync, options) } finally {
     const { requests, cacheHits, retries, lastStatus, lastOperation, lastHttpError } = spotify.safety.stats
     if (lastHttpError) console.log(`Spotify HTTP diagnostic: ${JSON.stringify(lastHttpError)}`)
     console.log(`Spotify request metrics: requests=${requests}, cachedQueries=${cacheHits}, retries=${retries}, lastOperation=${lastOperation ?? 'none'}, lastStatus=${lastStatus ?? 'none'}, completedSongs=${run?.sourceCount ?? store.state.sync.checkpoint?.completed ?? 0}.`)
     audit('request-metrics', { requests, cacheHits, retries, status: lastStatus })
+    audit('state-request-metrics', remote.stats)
   }
   audit('app-result', { phase, result: run.paused ? 'paused' : run.skipped ? 'skipped' : 'success',
     reason: run.reason, retryAt: run.retryAt, date: run.date, sourceCount: run.sourceCount,

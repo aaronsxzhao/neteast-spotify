@@ -134,6 +134,45 @@ test('storage audit exposes only bounded origin/operation/code, never payloads o
   assert.match(lines[0], /"code":"state-changed"/)
 })
 
+test('scheduled preflight loads an existing encrypted state with one read and no write', async () => {
+  const f = fixture()
+  f.text = null
+  f.sha = undefined
+  const initial = new CloudStore(config, key, f.remote)
+  await initial.load()
+  await initial.update(state => { state.sync.lastSyncedDate = '2026-12-10' })
+  const before = { ...f.remote.stats }
+  const next = new CloudStore(config, key, f.remote)
+  await next.load({ readOnly: true })
+  assert.equal(next.state.sync.lastSyncedDate, '2026-12-10')
+  assert.deepEqual(f.remote.stats, { ...before, stateReads: before.stateReads + 1 })
+  await next.load()
+  assert.equal(f.remote.stats.stateWrites, before.stateWrites)
+})
+
+test('storage reads retry a short 502 and recover without writing or retrying 429', async () => {
+  for (const status of [502, 429]) {
+    let calls = 0
+    const waits = []
+    const state = new GitHubState({ repository: 'owner/repo', token: 'test', commit: 'a'.repeat(40),
+      sleep: async ms => waits.push(ms),
+      fetchImpl: async (_, options) => {
+        assert.equal(options.method, undefined)
+        if (++calls === 1) return new Response(null, { status })
+        return Response.json({ sha: 'sha', encoding: 'base64', content: Buffer.from('saved').toString('base64') })
+      },
+    })
+    if (status === 502) {
+      assert.equal(await state.load({ readOnly: true }), 'saved')
+      assert.deepEqual(waits, [1000])
+      assert.equal(calls, 2)
+    } else {
+      await assert.rejects(state.load({ readOnly: true }), { status: 429 })
+      assert.equal(calls, 1)
+    }
+  }
+})
+
 test('a failed request reservation blocks Spotify, preserves checkpoints, and poisons queued writes', async () => {
   const { RequestSafety } = await import('../src/request-safety.js')
   const f = fixture(); f.text = null; f.sha = undefined

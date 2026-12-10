@@ -10,6 +10,7 @@ const EMPTY_STATE = {
 
 export class Store {
   #state = structuredClone(EMPTY_STATE)
+  #queue = Promise.resolve()
 
   constructor({ directory = process.env.DAILY_RELAY_DATA_DIR || path.resolve('.data') } = {}) {
     this.directory = path.resolve(directory)
@@ -39,13 +40,21 @@ export class Store {
     return this.#state
   }
 
-  async update(mutator) {
-    await mutator(this.#state)
-    await this.save()
-    return this.#state
+  update(mutator) {
+    const operation = this.#queue.then(async () => {
+      await mutator(this.#state)
+      await this.#write()
+      return this.#state
+    })
+    this.#queue = operation.catch(() => {})
+    return operation
   }
 
-  async save() {
+  save() {
+    return this.update(() => {})
+  }
+
+  async #write() {
     const body = `${JSON.stringify(this.#state, null, 2)}\n`
     await writeFile(this.tempPath, body, { mode: 0o600 })
     await rename(this.tempPath, this.statePath)

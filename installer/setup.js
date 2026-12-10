@@ -1,8 +1,5 @@
 // Adapt the existing frontend instead of maintaining another full interface.
-const response = await fetch('/setup-panels.html')
-if (!response.ok) throw new Error('安装引导未加载，请重新打开 App。')
-const panels = new DOMParser().parseFromString(await response.text(), 'text/html')
-const fragment = id => panels.getElementById(id).content.cloneNode(true)
+const fragment = id => document.getElementById(id).content.cloneNode(true)
 document.documentElement.lang = 'zh-CN'
 document.body.classList.add('installer-mode')
 document.title = 'Daily Relay · 我的每日同步'
@@ -131,7 +128,10 @@ function renderManual(data) {
     $(id).textContent = data.busy ? '正在处理…' : waiting ? '等待冷却结束' : data.deployed ? '发起云端同步' : local.pending ? '继续上次同步' : '立即同步一次'
   }
   $('manual-help').textContent = data.deployed ? '已由云端接管：手动按钮会提交 GitHub 任务，不在本机使用旧令牌。' : '只需连接网易云与 Spotify，即可同步。此操作会创建或替换专用歌单，本机同步期间请保持 App 运行；每日自动运行需另行配置下方 GitHub。'
-  $('manual-status').textContent = waiting ? `需等待至 ${dateText(until)}。${data.deployed ? '定时任务会按规则续跑。' : '进度已保存，到时点击继续同步；本机不会自动重试。'}` : data.deployed ? (active ? '云端任务正在运行，请勿重复提交。' : data.cloud?.lastSyncedDate ? `上次成功：${data.cloud.lastSyncedDate} · ${data.cloud.matchedCount}/${data.cloud.sourceCount} 首。` : '可提交云端同步，完成后查看下方结果。') : local.status === 'running' ? `正在本机同步，已处理 ${local.completedSongs || 0} 首，请勿退出 App。` : local.message || (local.lastSyncedDate ? `上次成功：${local.lastSyncedDate} · ${local.matchedCount}/${local.sourceCount} 首。` : local.pending ? `有未完成的同步进度，已处理 ${local.completedSongs || 0} 首。` : '等待首次手动同步。')
+  const localProgress = local.phase === 'netease-fetch' ? '正在读取网易云每日推荐。'
+    : ['playlist-write', 'playlist-metadata', 'save-success'].includes(local.phase) ? '歌曲匹配完成，正在保存 Spotify 歌单。'
+      : `正在匹配，已处理 ${local.completedSongs || 0}${local.totalSongs ? ` / ${local.totalSongs}` : ''} 首。`
+  $('manual-status').textContent = waiting ? `需等待至 ${dateText(until)}。${data.deployed ? '定时任务会按规则续跑。' : '进度已保存，到时点击继续同步；本机不会自动重试。'}` : data.deployed ? (active ? '云端任务正在运行，请勿重复提交。' : data.cloud?.lastSyncedDate ? `上次成功：${data.cloud.lastSyncedDate} · ${data.cloud.matchedCount}/${data.cloud.sourceCount} 首。` : '可提交云端同步，完成后查看下方结果。') : local.status === 'running' ? localProgress : local.message || (local.lastSyncedDate ? `上次成功：${local.lastSyncedDate} · ${local.matchedCount}/${local.sourceCount} 首。` : local.pending ? `有未完成的同步进度，已处理 ${local.completedSongs || 0} 首。` : '等待首次手动同步。')
   const url = report?.playlistUrl
   for (const id of ['playlist', 'manual-playlist']) {
     $(id).hidden = !url?.startsWith('https://open.spotify.com/playlist/')

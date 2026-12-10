@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
 import { DEFAULT_SETTINGS, resolvePlaylistName } from './config.js'
+import { retryDeadline } from './request-safety.js'
 
 const BRANCH = 'daily-relay-state'
 const FILE = 'state.enc'
@@ -60,6 +61,7 @@ export class GitHubState {
     this.sleep = sleep
     this.onDiagnostic = onDiagnostic
     this.queue = Promise.resolve()
+    this.stats = { stateReads: 0, stateWrites: 0, stateCreates: 0 }
   }
 
   diagnostic(fields) {
@@ -68,12 +70,34 @@ export class GitHubState {
 
   async request(path, options = {}, missing = false) {
     const operation = options.method === 'PUT' ? 'write' : options.method === 'POST' ? 'create' : 'read'
+    const metric = options.method === 'PUT' ? 'stateWrites' : options.method === 'POST' ? 'stateCreates' : 'stateReads'
     let response
-    try { response = await this.fetch(this.base + path, {
-      ...options,
-      headers: { authorization: `Bearer ${this.token}`, accept: 'application/vnd.github+json', 'content-type': 'application/json', 'x-github-api-version': '2022-11-28' },
-      signal: AbortSignal.timeout(30_000),
-    }) } catch { throw storageError(operation, undefined, 'network-error') }
+    for (let attempt = 1; ; attempt++) {
+      let failure
+      try {
+        this.stats[metric]++
+        response = await this.fetch(this.base + path, {
+          ...options,
+          headers: { authorization: `Bearer ${this.token}`, accept: 'application/vnd.github+json', 'content-type': 'application/json', 'x-github-api-version': '2022-11-28' },
+          signal: AbortSignal.timeout(30_000),
+        })
+      } catch {
+        response = undefined
+        failure = storageError(operation, undefined, 'network-error')
+      }
+      const transient = failure || [408, 502, 503, 504].includes(response?.status)
+      if (operation !== 'read' || !transient || attempt === 3) {
+        if (failure) throw failure
+        break
+      }
+      const now = Date.now()
+      const retryAfter = response?.headers.get('retry-after')
+      const wait = Math.max(attempt * 1000, retryAfter ? retryDeadline(retryAfter, now) - now : 0)
+      if (wait > 5000) break
+      await response?.body?.cancel().catch(() => {})
+      this.diagnostic({ operation, result: 'retrying', status: response?.status, code: failure?.code, attempt })
+      await this.sleep(wait)
+    }
     if (missing && response.status === 404) return null
     if (!response.ok) {
       throw storageError(operation, response.status)
@@ -91,13 +115,14 @@ export class GitHubState {
     return { sha: file.sha, text: Buffer.from(file.content, 'base64').toString('utf8') }
   }
 
-  async load() {
-    const ref = await this.request(`/git/ref/heads/${BRANCH}`, {}, true)
-    if (!ref) {
-      await this.request('/git/refs', { method: 'POST', body: JSON.stringify({ ref: `refs/heads/${BRANCH}`, sha: this.commit }) })
-      return null
-    }
+  async load({ readOnly = false } = {}) {
     const file = await this.readFile()
+    if (!file.text && !readOnly) {
+      const ref = await this.request(`/git/ref/heads/${BRANCH}`, {}, true)
+      if (!ref) {
+        await this.request('/git/refs', { method: 'POST', body: JSON.stringify({ ref: `refs/heads/${BRANCH}`, sha: this.commit }) })
+      }
+    }
     this.sha = file.sha
     this.text = file.text
     return file.text
@@ -180,17 +205,19 @@ export class CloudStore {
         confirmedTrackHints: sync.confirmedTrackHints } }
   }
 
-  async load() {
-    const encrypted = await this.remote.load()
+  async load({ readOnly = false } = {}) {
+    const encrypted = await this.remote.load({ readOnly })
     if (encrypted) {
       const saved = decryptState(encrypted, this.key)
       if (saved.seed === this.seed) {
         this.state.spotify = saved.spotify
         this.state.sync = { ...this.state.sync, ...saved.sync }
+        // The existing ciphertext is already our baseline. The first actual
+        // reservation will still verify the remote write before a Spotify call.
+        this.persisted = JSON.stringify(this.snapshot())
       }
     }
-    // Check persistence before making any Spotify changes.
-    await this.save()
+    if (!readOnly) await this.save()
     return this.state
   }
 
@@ -200,6 +227,18 @@ export class CloudStore {
       // Serialize mutations with their snapshots, including token rotation.
       await this.persist()
       return this.state
+    })
+    return this.queue
+  }
+
+  stageCatalogResult(key, value) {
+    // The next reservation, completed song, or handled failure persists this
+    // together with its state. Abrupt termination can replay the last query.
+    this.queue = this.queue.then(() => {
+      if (this.state.sync.checkpoint) {
+        this.state.sync.searchCache ||= {}
+        this.state.sync.searchCache[key] = value
+      }
     })
     return this.queue
   }

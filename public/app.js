@@ -49,6 +49,7 @@ const elements = {
 let status
 let toastTimer
 let qrTimer
+let lastRenderedRun
 
 function showToast(message, error = false) {
   clearTimeout(toastTimer)
@@ -69,8 +70,9 @@ async function api(path, options = {}) {
 }
 
 function fillSelects() {
+  const formatHour = new Intl.DateTimeFormat(undefined, { hour: 'numeric', hour12: true })
   for (let hour = 0; hour < 24; hour += 1) {
-    const label = new Intl.DateTimeFormat(undefined, { hour: 'numeric', hour12: true }).format(new Date(2020, 0, 1, hour))
+    const label = formatHour.format(new Date(2020, 0, 1, hour))
     elements.scheduleHour.add(new Option(label, hour))
   }
   const preferred = ['Asia/Shanghai', 'Asia/Hong_Kong', 'Asia/Tokyo', 'Europe/London', 'Europe/Paris', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Australia/Sydney']
@@ -79,6 +81,9 @@ function fillSelects() {
 }
 
 function renderRun(run) {
+  const key = run?.finishedAt && `${run.finishedAt}:${run.ok}`
+  if (key && key === lastRenderedRun) return
+  lastRenderedRun = key
   if (!run) {
     elements.empty.classList.remove('hidden')
     elements.results.classList.add('hidden')
@@ -94,7 +99,7 @@ function renderRun(run) {
   elements.empty.classList.add('hidden')
   elements.results.classList.remove('hidden')
   elements.resultSummary.textContent = `${run.matchedCount} of ${run.sourceCount} NetEase tracks matched on Spotify · playlist order preserved`
-  elements.trackList.replaceChildren()
+  const rows = document.createDocumentFragment()
   for (const [index, match] of (run.matches || []).entries()) {
     const row = document.createElement('div')
     row.className = 'track'
@@ -120,8 +125,9 @@ function renderRun(run) {
     score.textContent = match.alternateVersion ? '替代版本' : `${Math.round(match.score * 100)}%`
     if (match.alternateVersion) score.title = `同一歌手、同一首歌的替代版本 · ${match.spotify.album || ''}`
     row.append(number, title, source, score)
-    elements.trackList.append(row)
+    rows.append(row)
   }
+  elements.trackList.replaceChildren(rows)
   const unmatched = run.unmatched || []
   elements.unmatchedDetails.classList.toggle('hidden', unmatched.length === 0)
   elements.unmatchedList.replaceChildren(...unmatched.map((song) => {
@@ -288,14 +294,30 @@ elements.syncButton.addEventListener('click', async () => {
   elements.syncButton.disabled = true
   elements.syncButton.classList.add('is-loading')
   elements.syncButton.lastChild.textContent = ' Matching tracks…'
+  const controller = new AbortController()
+  let progressTimer
+  const refreshProgress = async () => {
+    try {
+      const { running, phase, sourceCount, completedSongs } = await api('/api/sync/progress', { signal: controller.signal })
+      if (running && !controller.signal.aborted) {
+        elements.syncButton.lastChild.textContent = phase === 'netease-fetch' ? ' Reading NetEase…'
+          : ['playlist-write', 'playlist-metadata', 'save-success'].includes(phase) ? ' Saving playlist…'
+            : sourceCount ? ` Matching ${completedSongs || 0} / ${sourceCount}…` : ' Matching tracks…'
+      }
+    } catch { /* The sync response is authoritative. */ }
+    if (!controller.signal.aborted) progressTimer = setTimeout(refreshProgress, 1500)
+  }
+  progressTimer = setTimeout(refreshProgress, 600)
   try {
     const run = await api('/api/sync', { method: 'POST' })
     renderRun(run)
-    render(await api('/api/status'), false)
+    render(await api('/api/status?view=dashboard'), false)
     showToast(`Playlist updated with ${run.matchedCount} tracks`)
   } catch (error) {
     showToast(error.message, true)
   } finally {
+    controller.abort()
+    clearTimeout(progressTimer)
     elements.syncButton.classList.remove('is-loading')
     elements.syncButton.lastChild.textContent = ' Sync today’s mix'
     elements.syncButton.disabled = !(status?.settings.hasNeteaseCookie && status?.spotify.connected)
@@ -315,10 +337,10 @@ $('#copy-redirect').addEventListener('click', async () => {
   showToast('Redirect URI copied')
 })
 
-fillSelects()
-
 try {
-  render(await api('/api/status'))
+  const initialStatus = api('/api/status?view=dashboard')
+  fillSelects()
+  render(await initialStatus)
   const query = new URLSearchParams(location.search)
   if (query.get('spotify') === 'connected') showToast('Spotify connected successfully')
   if (query.get('cover') === 'applied') showToast('Spotify connected and custom cover applied')

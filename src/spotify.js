@@ -1,7 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { SPOTIFY_REDIRECT_URI, SPOTIFY_SCOPES } from './config.js'
 import { RequestSafety } from './request-safety.js'
-import { albumSearchQueries, selectSourceAlbums, knownTrackIds } from './matcher.js'
 
 const API_BASE = 'https://api.spotify.com/v1'
 const ACCOUNTS_BASE = 'https://accounts.spotify.com'
@@ -21,6 +20,18 @@ async function readResponse(response) {
   }
 }
 
+function projectTrack(track) {
+  return {
+    id: track.id, uri: track.uri, name: track.name, duration_ms: track.duration_ms,
+    is_playable: track.restrictions?.reason ? false : track.is_playable,
+    artists: track.artists?.map(artist => ({ id: artist.id, name: artist.name })),
+    album: { id: track.album?.id, name: track.album?.name,
+      images: track.album?.images?.slice(-1).map(image => ({ url: image.url })) },
+    external_urls: { spotify: track.external_urls?.spotify },
+    external_ids: track.external_ids?.isrc ? { isrc: track.external_ids.isrc } : undefined,
+  }
+}
+
 export { spotifyFetch } from './spotify-transport.js'
 import { spotifyFetch } from './spotify-transport.js'
 
@@ -34,8 +45,10 @@ export class SpotifyClient {
     this.fetch = (url, options) => this.safety.fetch(fetchImpl, url, options)
   }
 
-  beginRun() {
+  beginRun({ deferCatalogPersistence = false } = {}) {
     this.albumCache.clear()
+    this.deferCatalogPersistence = deferCatalogPersistence
+    this.runSearchCache = deferCatalogPersistence ? new Map() : undefined
     this.safety.beginRun()
   }
 
@@ -182,27 +195,28 @@ export class SpotifyClient {
     // successful queries, including empty results, without repeating requests.
     const key = createHash('sha256').update(JSON.stringify([query, limit])).digest('hex')
     const cache = this.store.state.sync?.searchCache
-    if (cache && Object.hasOwn(cache, key)) {
+    const cached = this.runSearchCache?.get(key) ?? cache?.[key]
+    if (cached !== undefined) {
+      this.safety.check()
       this.safety.stats.cacheHits++
-      return cache[key]
+      this.runSearchCache?.set(key, cached)
+      return cached
     }
     const params = new URLSearchParams({ q: query, type: 'track', limit: String(limit) })
     const result = await this.request(`/search?${params}`)
-    const tracks = (result?.tracks?.items || []).map(track => ({
-      id: track.id, uri: track.uri, name: track.name, duration_ms: track.duration_ms,
-      is_playable: track.is_playable,
-      artists: track.artists?.map(artist => ({ id: artist.id, name: artist.name })),
-      album: { id: track.album?.id, name: track.album?.name,
-        images: track.album?.images?.slice(-1).map(image => ({ url: image.url })) },
-      external_urls: { spotify: track.external_urls?.spotify },
-    }))
-    if (this.store.state.sync?.checkpoint) {
-      await this.store.update(state => {
-        state.sync.searchCache ||= {}
-        state.sync.searchCache[key] = tracks
-      })
-    }
+    const tracks = (result?.tracks?.items || []).map(projectTrack)
+    await this.rememberCatalogResult(key, tracks)
+    this.runSearchCache?.set(key, tracks)
     return tracks
+  }
+
+  async rememberCatalogResult(key, value) {
+    if (!this.store.state.sync?.checkpoint) return
+    if (this.deferCatalogPersistence && this.store.stageCatalogResult) return this.store.stageCatalogResult(key, value)
+    await this.store.update(state => {
+      state.sync.searchCache ||= {}
+      state.sync.searchCache[key] = value
+    })
   }
 
   async cachedAlbumRequest(path, project) {
@@ -214,30 +228,24 @@ export class SpotifyClient {
       return this.albumCache.get(key) ?? cached[key]
     }
     const value = project(await this.request(path))
-    if (this.store.state.sync?.checkpoint) await this.store.update(state => {
-      state.sync.searchCache ||= {}
-      state.sync.searchCache[key] = value
-    })
+    await this.rememberCatalogResult(key, value)
     this.albumCache.set(key, value)
     return value
   }
 
-  async findKnownTracks(song, { takeQuery = () => true, ids = knownTrackIds(song) } = {}) {
+  async findKnownTracks(song, { takeQuery = () => true, ids } = {}) {
+    ids ??= (await import('./matcher.js')).knownTrackIds(song)
     const tracks = []
     for (const id of ids.filter(id => /^[a-zA-Z0-9]{22}$/.test(id)).slice(0, 1)) {
       if (!takeQuery()) break
       try {
         const track = await this.cachedAlbumRequest(`/tracks/${id}`, track => ({
-          id: track.id, uri: track.uri, name: track.name, duration_ms: track.duration_ms,
+          ...projectTrack(track),
           // Unknown availability is not proof a public catalog pointer plays
           // in this account. Search/reissue fallback may still find a match.
           is_playable: track.is_playable === true && !track.restrictions?.reason,
           catalogAvailability: track.restrictions?.reason || track.is_playable === false ? 'restricted' :
             track.is_playable === true ? 'playable' : 'unknown',
-          artists: track.artists?.map(a => ({ id: a.id, name: a.name })),
-          album: { id: track.album?.id, name: track.album?.name,
-            images: track.album?.images?.slice(-1).map(image => ({ url: image.url })) },
-          external_urls: { spotify: track.external_urls?.spotify },
         }))
         tracks.push(track)
       } catch (error) {
@@ -248,6 +256,7 @@ export class SpotifyClient {
   }
 
   async findAlbumTracks(song, { takeQuery = () => true } = {}) {
+    const { albumSearchQueries, selectSourceAlbums } = await import('./matcher.js')
     let albums = []
     for (const query of albumSearchQueries(song)) {
       if (!takeQuery()) return []

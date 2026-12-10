@@ -1,20 +1,19 @@
-import { dateInTimezone, hourInTimezone } from './sync.js'
+import { dateInTimezone, hourInTimezone } from './config.js'
 import { classifySyncError } from './sync-errors.js'
 
 // GitHub can deliver a morning schedule after midnight. Use the actual local
 // start time for both the morning jobs and their frequent catch-up checks.
-export async function runCloudSync(sync, {
-  force = false, scheduledTrigger = false, recoveryOnly = false,
-  retryUnmatched = false, retrySourceIds = [], onDecision = () => {},
+export function cloudGate({ spotify, settings, sync: status }, {
+  force = false, scheduledTrigger = false, recoveryOnly = false, applyBudgetMigration = false,
 } = {}, now = new Date()) {
-  const decision = details => { try { onDecision(details) } catch { /* Logging cannot affect policy. */ } }
-  const skip = details => { decision({ result: 'skipped', ...details }); return { skipped: true, ...details } }
-  const { spotify, settings, sync: status } = sync.store.state
+  const skip = details => ({ skipped: true, ...details })
   const retryAt = Number(spotify.retryAfterUntil || 0)
   if (retryAt > now.getTime()) {
     return skip({ reason: 'provider-cooldown', retryAt: new Date(retryAt).toISOString() })
   }
-  const localRetryAt = Number(spotify.retryNotBefore || 0)
+  // Apply the same obsolete-budget migration to the read-only preflight.
+  const obsoleteBudget = applyBudgetMigration && spotify.budgetPolicyVersion !== 2 && spotify.pauseReason === 'request-budget'
+  const localRetryAt = obsoleteBudget ? 0 : Number(spotify.retryNotBefore || 0)
   if (localRetryAt > now.getTime()) {
     return skip({ reason: spotify.pauseReason || 'local-backoff', retryAt: new Date(localRetryAt).toISOString() })
   }
@@ -25,6 +24,19 @@ export async function runCloudSync(sync, {
   if ((scheduledTrigger || recoveryOnly) && !force && !recoveryPending && hourInTimezone(settings.timezone, now) < 7) {
     return skip({ reason: 'before-daily-window' })
   }
+  return { recoveryPending }
+}
+
+export async function runCloudSync(sync, options = {}, now = new Date()) {
+  const { force = false, recoveryOnly = false, retryUnmatched = false, retrySourceIds = [], onDecision = () => {} } = options
+  const decision = details => { try { onDecision(details) } catch { /* Logging cannot affect policy. */ } }
+  const gate = cloudGate(sync.store.state, options, now)
+  if (gate.skipped) {
+    decision({ result: 'skipped', reason: gate.reason, retryAt: gate.retryAt })
+    return gate
+  }
+  const { recoveryPending } = gate
+  const { sync: status } = sync.store.state
   // A failed forced update may follow a successful sync on the same day.
   // Its pending cooldown still needs one recovery, cleared only on success.
   try {

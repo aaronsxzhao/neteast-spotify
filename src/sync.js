@@ -1,31 +1,24 @@
 import { getDailyRecommendations } from './netease.js'
-import { findTrackMatch, sourceSongView, knownTrackIds } from './matcher.js'
+import { findTrackMatch, sourceSongView, knownTrackIds, pickBestMatch, pickAlternateVersion } from './matcher.js'
 import { cachedTrackIds, saveTrackHints } from './match-cache.js'
 import { createHash } from 'node:crypto'
-import { resolvePlaylistName } from './config.js'
+import { dateInTimezone, hourInTimezone, resolvePlaylistName } from './config.js'
 
-export function dateInTimezone(timezone, date = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: timezone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(date)
-  const part = (type) => parts.find((item) => item.type === type)?.value
-  return `${part('year')}-${part('month')}-${part('day')}`
-}
-
-export function hourInTimezone(timezone, date = new Date()) {
-  return Number(new Intl.DateTimeFormat('en-US', {
-    timeZone: timezone,
-    hour: '2-digit',
-    hourCycle: 'h23',
-  }).format(date))
-}
+export { dateInTimezone, hourInTimezone }
 
 function sameSource(left, right) {
   return left.id === right.id && left.name === right.name && left.album === right.album &&
     left.durationMs === right.durationMs && JSON.stringify(left.artists) === JSON.stringify(right.artists)
+}
+
+function reusableMatch(song, { spotify, alternateVersion }) {
+  if (!spotify?.uri?.startsWith('spotify:track:')) return false
+  // Older reports may have only a URI. Reports with metadata must still pass
+  // the current rules, so repairing other tracks cannot preserve an old false match.
+  if (!spotify.name || !spotify.artists?.length) return true
+  const candidate = { id: spotify.id, name: spotify.name,
+    artists: spotify.artists.map(name => ({ name })), album: { name: spotify.album }, duration_ms: spotify.durationMs }
+  return Boolean(pickBestMatch(song, [candidate]) || (alternateVersion && pickAlternateVersion(song, [candidate])))
 }
 
 export class SyncService {
@@ -43,6 +36,10 @@ export class SyncService {
     try { this.onProgress({ phase, ...fields }) } catch { /* Logging is best effort. */ }
   }
 
+  get running() {
+    return this.#running !== null
+  }
+
   run(options = {}) {
     if (this.#running) return this.#running
     this.#running = this.#run(options).finally(() => { this.#running = null })
@@ -55,7 +52,7 @@ export class SyncService {
     this.progress('sync-preflight')
     if (scheduled && sync.lastSyncedDate === date) return { skipped: true, reason: 'already-synced' }
     this.spotify.safety?.check()
-    if (this.spotify.beginRun) this.spotify.beginRun()
+    if (this.spotify.beginRun) this.spotify.beginRun({ deferCatalogPersistence: true })
     else this.spotify.safety?.beginRun()
     if (!settings.neteaseCookie) throw new Error('Save a NetEase cookie first')
     if (!this.store.state.spotify.refreshToken) throw new Error('Connect Spotify first')
@@ -69,9 +66,10 @@ export class SyncService {
     try {
       this.progress('netease-fetch')
       const songs = await this.getRecommendations(settings.neteaseCookie)
+      const sources = songs.map(sourceSongView)
       this.progress('checkpoint-load', { sourceCount: songs.length })
       const signature = createHash('sha256').update(JSON.stringify({ version: 2, date,
-        playlistId: sync.playlistId, songs: songs.map(sourceSongView), retryUnmatched, retrySourceIds })).digest('hex')
+        playlistId: sync.playlistId, songs: sources, retryUnmatched, retrySourceIds })).digest('hex')
       if (sync.checkpoint?.signature !== signature) {
         await this.store.update(state => {
           state.sync.checkpoint = { signature, date, completed: 0, matches: [], unmatched: [] }
@@ -96,11 +94,10 @@ export class SyncService {
       for (let index = checkpoint.completed; index < songs.length; index++) {
         this.progress('matching', { completedSongs: index, sourceCount: songs.length })
         const song = songs[index]
-        const source = sourceSongView(song)
+        const source = sources[index]
         // Explicit repair mode only: keep today's already confirmed entries,
         // but re-search if any identity field changed. Never reuse misses.
-        const cached = reusable.find(match => sameSource(match.source, source) &&
-          match.spotify?.uri?.startsWith('spotify:track:'))
+        const cached = reusable.find(match => sameSource(match.source, source) && reusableMatch(song, match))
         if (cached) {
           matches.push({ ...cached, source, searchStage: 'same-day-confirmed' })
           await saveProgress(index + 1)
@@ -131,7 +128,7 @@ export class SyncService {
 
         if (match) {
           matches.push({
-            source: sourceSongView(song),
+            source,
             spotify: {
               id: match.candidate.id,
               uri: match.candidate.uri,
@@ -149,7 +146,7 @@ export class SyncService {
             substitutionReasons: match.substitutionReasons || [],
           })
         } else {
-          unmatched.push({ ...sourceSongView(song), diagnostics })
+          unmatched.push({ ...source, diagnostics })
         }
         await saveProgress(index + 1)
       }
@@ -157,7 +154,6 @@ export class SyncService {
       if (rejectEmptyMatches && matches.length === 0) throw new Error('No confident matches; keeping the existing playlist')
 
       let playlistId = sync.playlistId
-      this.progress('playlist-write', { matchedCount: matches.length, unmatchedCount: unmatched.length })
       let playlistUrl = sync.playlistUrl
       if (!playlistId) {
         const playlist = await this.spotify.createPlaylist(resolvePlaylistName(settings.playlistName), settings.playlistPublic)
@@ -165,14 +161,19 @@ export class SyncService {
         playlistUrl = playlist.external_urls?.spotify
       }
 
-      try {
-        await this.spotify.replacePlaylist(playlistId, matches.map((match) => match.spotify.uri))
-      } catch (error) {
-        if (error.status !== 404 || requireExistingPlaylist) throw error
-        const playlist = await this.spotify.createPlaylist(resolvePlaylistName(settings.playlistName), settings.playlistPublic)
-        playlistId = playlist.id
-        playlistUrl = playlist.external_urls?.spotify
-        await this.spotify.replacePlaylist(playlistId, matches.map((match) => match.spotify.uri))
+      if (this.store.state.sync.checkpoint.itemsWrittenFor !== playlistId) {
+        this.progress('playlist-write', { matchedCount: matches.length, unmatchedCount: unmatched.length })
+        const uris = matches.map(match => match.spotify.uri)
+        try {
+          await this.spotify.replacePlaylist(playlistId, uris)
+        } catch (error) {
+          if (error.status !== 404 || requireExistingPlaylist) throw error
+          const playlist = await this.spotify.createPlaylist(resolvePlaylistName(settings.playlistName), settings.playlistPublic)
+          playlistId = playlist.id
+          playlistUrl = playlist.external_urls?.spotify
+          await this.spotify.replacePlaylist(playlistId, uris)
+        }
+        await this.store.update(state => { state.sync.checkpoint.itemsWrittenFor = playlistId })
       }
 
       const alternateVersionCount = matches.filter(match => match.alternateVersion).length

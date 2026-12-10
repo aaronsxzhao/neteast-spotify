@@ -17,7 +17,11 @@ await store.load()
 const { migrateRequestBudget } = await import('./request-safety.js')
 await migrateRequestBudget(store)
 const spotify = new SpotifyClient(store)
-const syncService = new SyncService(store, spotify)
+let syncProgress = {}
+const syncService = new SyncService(store, spotify, undefined, details => {
+  if (details.phase === 'sync-preflight') syncProgress = {}
+  Object.assign(syncProgress, details)
+})
 const qrLogins = new Map()
 
 const contentTypes = {
@@ -75,7 +79,19 @@ async function body(request) {
   return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}
 }
 
-function publicStatus() {
+function dashboardRun(run) {
+  if (!run) return run
+  const { ok, date, finishedAt, error, matchedCount, sourceCount, matches, unmatched } = run
+  return { ok, date, finishedAt, error, matchedCount, sourceCount,
+    matches: matches?.map(({ source, spotify, score, alternateVersion }) => ({
+      source: { name: source.name }, score, alternateVersion,
+      spotify: { name: spotify.name, url: spotify.url, artists: spotify.artists, album: spotify.album },
+    })),
+    unmatched: unmatched?.map(({ name, artists }) => ({ name, artists })),
+  }
+}
+
+function publicStatus(dashboard = false) {
   const { settings, spotify: auth, sync } = store.state
   return {
     settings: {
@@ -98,7 +114,7 @@ function publicStatus() {
       coverApplied: Boolean(sync.coverUploadedAt && sync.coverUploadedForPlaylistId === sync.playlistId),
       coverUploadedAt: sync.coverUploadedAt,
       lastSyncedDate: sync.lastSyncedDate,
-      lastRun: sync.lastRun,
+      lastRun: dashboard ? dashboardRun(sync.lastRun) : sync.lastRun,
       history: (sync.history || []).map((run) => ({
         ok: run.ok,
         date: run.date,
@@ -114,7 +130,12 @@ function publicStatus() {
 
 async function handleApi(request, response, url) {
   if (request.method === 'GET' && url.pathname === '/api/status') {
-    return json(response, 200, publicStatus())
+    return json(response, 200, publicStatus(url.searchParams.get('view') === 'dashboard'))
+  }
+
+  if (request.method === 'GET' && url.pathname === '/api/sync/progress') {
+    const { phase, sourceCount, completedSongs } = syncProgress
+    return json(response, 200, { running: syncService.running, phase, sourceCount, completedSongs })
   }
 
   if (request.method === 'POST' && url.pathname === '/api/settings') {

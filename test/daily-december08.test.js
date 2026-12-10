@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { findTrackMatch, pickAlternateVersion, pickBestMatch } from '../src/matcher.js'
+import { dateInTimezone, SyncService } from '../src/sync.js'
+import { sourceSongView } from '../src/matcher.js'
 
 const conflicts = JSON.parse(readFileSync(new URL('./fixtures/cross-language-conflicts.json', import.meta.url), 'utf8'))
 
@@ -12,6 +14,27 @@ for (const { source, candidate } of conflicts) {
     assert.equal(pickAlternateVersion(source, [candidate]), null)
   })
 }
+
+test('same-day repair rechecks a saved wrong performer under the current matcher', async () => {
+  const { source, candidate } = conflicts[0]
+  const state = {
+    settings: { neteaseCookie: 'MUSIC_U=test', timezone: 'Asia/Shanghai' },
+    spotify: { refreshToken: 'test' },
+    sync: { playlistId: 'test', lastSuccessfulRun: {
+      date: dateInTimezone('Asia/Shanghai'), playlistId: 'test',
+      matches: [{ source: sourceSongView(source), spotify: { id: candidate.id, name: candidate.name,
+        artists: candidate.artists.map(a => a.name), album: candidate.album.name, durationMs: candidate.duration_ms,
+        uri: `spotify:track:${candidate.id}` } }],
+    } },
+  }
+  const store = { state, async update(change) { change(state) } }
+  const spotify = {
+    async searchTracks() { return [candidate] },
+    async replacePlaylist() { assert.fail('the old wrong recording must not be republished') },
+  }
+  const sync = new SyncService(store, spotify, async () => [source])
+  await assert.rejects(sync.run({ retryUnmatched: true, rejectEmptyMatches: true }), /No confident matches/)
+})
 
 test('the verified Black Skirts credit retrieves the original single before broader searches', async () => {
   const source = {

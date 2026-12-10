@@ -25,12 +25,16 @@ export function authorizedRequest(request, origin, session) {
 export async function createInstallerServer({ directory, origin = APP_ORIGIN, session = randomBytes(32).toString('hex'), githubOptions,
   netease = { createQrLogin, checkQrLogin }, spotifyFetch, spotifyClient, getRecommendations, onExit = () => {}, store: providedStore } = {}) {
   const store = providedStore || new Store({ directory })
-  await store.load()
+  const [build, index, panels] = await Promise.all([
+    buildInfo(ROOT), readFile(path.join(ROOT, 'public/index.html'), 'utf8'),
+    readFile(path.join(ROOT, 'installer/panels.html'), 'utf8'), store.load(),
+  ])
   await migrateRequestBudget(store)
+  const installerPage = index.replace('</head>', '<meta name="daily-relay-mode" content="installer"><link rel="stylesheet" href="/setup.css"></head>')
+    .replace('<script type="module" src="/app.js"></script>', () => `${panels}\n<script type="module" src="/setup.js"></script>`)
   // This process is only a setup/control panel. It NEVER runs a local scheduler.
   const spotify = spotifyClient || new SpotifyClient(store, spotifyFetch)
   const github = new GitHubInstaller(store, ROOT, githubOptions)
-  const build = await buildInfo(ROOT)
   // Reuse only this installer's own CLI login after a normal app restart.
   github.profile().catch(() => {})
   const qrFlows = new Map()
@@ -44,7 +48,8 @@ export async function createInstallerServer({ directory, origin = APP_ORIGIN, se
     return { ...manualProgress, available: localSyncAllowed(store.state), playlistUrl: sync.playlistUrl,
       lastSyncedDate: sync.lastSyncedDate, matchedCount: run?.matchedCount, sourceCount: run?.sourceCount,
       unmatchedCount: run?.unmatchedCount, alternateVersionCount: run?.alternateVersionCount,
-      completedSongs: sync.checkpoint?.completed || 0, pending: Boolean(sync.checkpoint),
+      completedSongs: manualProgress.status === 'running' && manualProgress.phase === 'netease-fetch' ? 0 : sync.checkpoint?.completed || 0,
+      pending: Boolean(sync.checkpoint),
       retryAfterUntil: spotify.retryAfterUntil, retryNotBefore: spotify.retryNotBefore }
   }
   const respond = (res, code, data) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(JSON.stringify(data)) }
@@ -93,7 +98,10 @@ export async function createInstallerServer({ directory, origin = APP_ORIGIN, se
         if (until > Date.now()) return respond(res, 200, { paused: true, until, mode: 'local' })
         manualProgress = { status: 'running', message: '正在本机同步，请保持 App 运行；此操作不需要 GitHub。' }
         startJob(async () => {
-          const run = await runManualSync(store, spotify, getRecommendations)
+          const run = await runManualSync(store, spotify, getRecommendations, ({ phase, sourceCount }) => {
+            manualProgress.phase = phase
+            if (sourceCount !== undefined) manualProgress.totalSongs = sourceCount
+          })
           manualProgress = { status: 'done', message: `同步成功：${run.matchedCount}/${run.sourceCount} 首，${run.unmatchedCount} 首未匹配。` }
         }, error => { manualProgress = { status: 'error', message: installerMessage(error) } })
         return respond(res, 202, { started: true, mode: 'local' })
@@ -197,8 +205,7 @@ export async function createInstallerServer({ directory, origin = APP_ORIGIN, se
         '/assets/daily-relay-cover-citypop-no-text.jpg': ['public/assets/daily-relay-cover-citypop-no-text.jpg', 'image/jpeg'] }
       if (req.method === 'GET' && files[url.pathname]) {
         const [file, type] = files[url.pathname]
-        let data = await readFile(path.join(ROOT, file))
-        if (url.pathname === '/') data = data.toString('utf8').replace('</head>', '<meta name="daily-relay-mode" content="installer"><link rel="stylesheet" href="/setup.css"></head>')
+        const data = url.pathname === '/' ? installerPage : await readFile(path.join(ROOT, file))
         res.writeHead(200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" })
         return res.end(data)
       }
