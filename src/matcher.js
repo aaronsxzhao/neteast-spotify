@@ -199,6 +199,8 @@ const DIFFERENT_RECORDINGS = new Map([
 ])
 
 const ARTIST_ALIASES = new Map([
+  ['早見優', ['Yu Hayami']],
+  ['安全地帯', ['Anzen Chitai']],
   ['陈洁仪', ['Kit Chan']],
   ['柏原芳恵', ['Yoshie Kashiwabara']],
   ['翁倩玉', ['Judy Ongg', 'ジュディ・オング']],
@@ -756,10 +758,13 @@ function sameTitleWithThemeUsage(source, target) {
     (right && !left && right === normalize(source)))
 }
 
-function numberedPart(value) {
-  // Keep the number: adjacent installments can have nearly identical titles.
-  const title = normalize(recordingTitle(value))
-  return title.match(/^(.+?)\s+(?:part\s+|pt\s*)([1-9]\d?)$/u)
+const ROMAN_PART_NUMBERS = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x']
+
+function numberedPart(title) {
+  const label = title.match(/^(.+?)\s+(?:part\s+|pt\s*)([1-9]\d?|[ivx]{1,5})$/u)
+  if (!label) return null
+  const number = Number(label[2]) || ROMAN_PART_NUMBERS.indexOf(label[2]) + 1
+  return number ? { base: label[1], number } : null
 }
 
 function liveMedleyTitle(value) {
@@ -1035,11 +1040,16 @@ function evidence(song, candidate, options) {
     titleEvidence = 'corroborated-localized-title'
     title = 1
   }
-  const sourcePart = numberedPart(song.name)
-  const targetPart = sourcePart && numberedPart(candidate.name)
-  const sameSeries = Boolean(targetPart && sourcePart[1] === targetPart[1])
-  const differentPart = sameSeries && sourcePart[2] !== targetPart[2]
-  if (title < 1 && sameSeries && !differentPart && matchingCredits && difference <= 2500 &&
+  const sourceTitle = normalize(recordingTitle(song.name))
+  const targetTitle = normalize(recordingTitle(candidate.name))
+  const sourcePart = numberedPart(sourceTitle)
+  const targetPart = numberedPart(targetTitle)
+  const samePart = sourcePart && targetPart && sourcePart.base === targetPart.base && sourcePart.number === targetPart.number
+  // A numbered installment can be a separate recording even with identical
+  // credits and almost identical timing. Keep an unnumbered title distinct.
+  const partConflict = Boolean((sourcePart || targetPart) && !samePart &&
+    (sourcePart?.base ?? sourceTitle) === (targetPart?.base ?? targetTitle))
+  if (title < 1 && samePart && matchingCredits && difference <= 2500 &&
     songAlbumNames(song).some(name => normalize(name) === normalize(candidate.album?.name) && normalize(name))) {
     titleEvidence = 'corroborated-numbered-part'
     title = 1
@@ -1112,7 +1122,7 @@ function evidence(song, candidate, options) {
   const creditConflict = castConflict || (!identityEvidence && primaryAgrees && guestNames.length > 0 && targetGuests.length > 0 &&
     guestNames.every(left => targetGuests.every(right => !differentScripts(left, right) && similarity(left, right) < 0.85)))
   const durationCompatible = !sourceDuration || !targetDuration || difference <= 18000
-  const eligible = !differentPart && !guestOnly && !versionMismatch && !creditConflict && durationCompatible &&
+  const eligible = !partConflict && !guestOnly && !versionMismatch && !creditConflict && durationCompatible &&
     title >= 0.78 && (artist >= 0.85 || crossLanguage)
   const weighted = title * 0.56 + artist * 0.28 + duration * 0.12 + album * 0.04
   const score = Number(Math.max(weighted, crossLanguage ? 0.82 + album * 0.1 : 0).toFixed(4))
@@ -1122,10 +1132,10 @@ function evidence(song, candidate, options) {
     ...(creditConflict ? ['guest-credits'] : []),
     ...(guestOnly ? ['guest-only-identity'] : []),
     ...(!durationCompatible ? ['duration'] : []),
-    ...(differentPart || title < 0.78 ? ['title'] : []),
+    ...(partConflict || title < 0.78 ? ['title'] : []),
     ...(artist < 0.85 && !crossLanguage ? ['artist-identity'] : []),
   ]
-  return { title, artist, primaryMatch, identityEvidence, titleEvidence, albumSimilarity: album, difference, crossLanguage, versionMismatch, creditConflict, castConflict, medleyConflict, eligible, score, rejectionReasons }
+  return { title, artist, primaryMatch, identityEvidence, titleEvidence, albumSimilarity: album, difference, crossLanguage, versionMismatch, creditConflict, castConflict, medleyConflict, partConflict, eligible, score, rejectionReasons }
 }
 
 function recordingKinds(name = '', album = '') {
@@ -1268,7 +1278,7 @@ export function pickAlternateVersion(song, candidates, { manual = true, artistMa
     .filter(candidate => titlePairs(song, candidate, { manual }, compositionTitle)
       .some(([left, right]) => normalize(left) && normalize(left) === normalize(right)))
     .map(candidate => ({ candidate, ...evidence(song, candidate, { manual, artistManual }) }))
-    .filter(match => !match.castConflict && !match.medleyConflict)
+    .filter(match => !match.castConflict && !match.medleyConflict && !match.partConflict)
     .sort((a, b) => Number(a.versionMismatch) - Number(b.versionMismatch) ||
       a.difference - b.difference || b.albumSimilarity - a.albumSimilarity ||
       String(a.candidate.id).localeCompare(String(b.candidate.id)))
