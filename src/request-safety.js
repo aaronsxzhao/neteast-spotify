@@ -63,6 +63,9 @@ export class RequestSafety {
     this.maxPerHour = maxPerHour
     this.maxPerWindow = maxPerWindow
     this.windowMs = windowMs
+    if (!Number.isSafeInteger(maxPerWindow) || maxPerWindow < 1 || !Number.isFinite(windowMs) || windowMs <= 0 ||
+      !Number.isFinite(minIntervalMs) || minIntervalMs < 0) throw new RangeError('Invalid Spotify pacing')
+    this.sent = []
     this.beginRun()
     this.queue = Promise.resolve()
   }
@@ -78,10 +81,11 @@ export class RequestSafety {
     if (state.retryNotBefore > now) throw pauseError(state.pauseReason || 'local-backoff', state.retryNotBefore)
   }
 
-  async backoff(reason, until) {
+  async backoff(reason, until, failures) {
     await this.store.update(state => {
       state.spotify.retryNotBefore = Math.max(state.spotify.retryNotBefore || 0, until)
       state.spotify.pauseReason = reason
+      if (failures) state.spotify.transientFailures = failures
     })
     return pauseError(reason, this.store.state.spotify.retryNotBefore)
   }
@@ -90,8 +94,7 @@ export class RequestSafety {
     const failures = (this.store.state.spotify.transientFailures || 0) + 1
     const until = Math.max(this.now() + Math.min(4 * HOUR, 15 * 60_000 * 2 ** Math.min(failures - 1, 4)),
       retryAfter ? retryDeadline(retryAfter, this.now()) : 0)
-    await this.store.update(state => { state.spotify.transientFailures = failures })
-    const error = await this.backoff('transient-backoff', until)
+    const error = await this.backoff('transient-backoff', until, failures)
     error.status = status
     return error
   }
@@ -133,69 +136,70 @@ export class RequestSafety {
     }
   }
 
-  async sendOnce(fetchImpl, url, options) {
+  // Both a reservation and an actual send must satisfy the pacing rules.
+  // Recalculate on wake: timers can wake early or another pause may appear.
+  async reserve() {
+    for (;;) {
       this.check()
-      let previous = this.store.state.spotify.requestTimes || []
-      const wait = Math.max(0, (previous.at(-1) || 0) + this.minIntervalMs - this.now())
-      if (wait) await this.sleep(wait)
-      this.check()
-      // A short rolling-window wait stays inside this run instead of turning a
-      // normal full scan into an hour-long failure. Recheck after every wait.
-      for (;;) {
-        previous = this.store.state.spotify.requestTimes || []
-        const window = previous.filter(time => time > this.now() - this.windowMs).sort((a, b) => a - b)
-        if (window.length < this.maxPerWindow) break
-        await this.sleep(Math.max(1, window[window.length - this.maxPerWindow] + this.windowMs - this.now()))
-        this.check()
-      }
       const now = this.now()
-      const recent = previous.filter(time => time > now - HOUR)
-      if (this.stats.requests >= this.maxPerRun) {
-        throw await this.backoff('run-budget', now + 15 * 60_000)
+      const previous = this.store.state.spotify.requestTimes || []
+      if (!Array.isArray(previous) || !previous.every(Number.isFinite)) throw new Error('Invalid Spotify request history')
+      const recent = previous.filter(t => t > now - Math.max(HOUR, this.windowMs, this.minIntervalMs)).sort((a, b) => a - b)
+      const due = times => Math.max((times.at(-1) ?? -Infinity) + this.minIntervalMs,
+        (times.at(-this.maxPerWindow) ?? -Infinity) + this.windowMs)
+      const wait = Math.max(due(recent), due(this.sent)) - now
+      if (wait > 0) {
+        await this.sleep(wait)
+        continue
       }
-      if (recent.length >= this.maxPerHour) {
-        throw await this.backoff('request-budget', Math.max(now + 15 * 60_000, (recent[0] || now) + HOUR))
+      if (this.stats.requests >= this.maxPerRun) throw await this.backoff('run-budget', now + 15 * 60_000)
+      const hourly = recent.filter(t => t > now - HOUR)
+      if (hourly.length >= this.maxPerHour) {
+        throw await this.backoff('request-budget', Math.max(now + 15 * 60_000, (hourly.at(-this.maxPerHour) ?? now) + HOUR))
       }
       await this.store.update(state => { state.spotify.requestTimes = [...recent, now] })
-      // Storage latency varies: also pace against the actual previous send,
-      // not only its earlier persisted reservation timestamp.
-      const remaining = Math.max(0, (this.lastSentAt ?? 0) + this.minIntervalMs - this.now())
-      if (remaining) await this.sleep(remaining)
       this.check()
-      this.lastSentAt = this.now()
-      this.stats.requests++
-      this.stats.lastOperation = url.includes('/api/token') ? 'authorization' : url.includes('/search?') ? 'search' : 'playlist-or-profile'
-      let response
-      this.stats.lastStatus = null
-      try { response = await fetchImpl(url, options) }
-      catch (error) {
-        const networkCode = safeNetworkDiagnostic(error)
-        // Store only controlled codes and endpoint categories, never messages,
-        // request headers, URLs, token bodies or arbitrary nested error data.
-        const diagnostic = { code: networkCode, operation: this.stats.lastOperation, at: this.now() }
-        this.stats.lastNetworkError = diagnostic
-        await this.store.update(state => { state.spotify.lastNetworkError = diagnostic })
-        throw Object.assign(new Error('network-error'), { transient: true, networkCode })
-      }
-      this.stats.lastStatus = response.status
-      if (response.status === 429) {
-        const until = retryDeadline(response.headers?.get('retry-after'), this.now())
-        await this.store.update(state => {
-          state.spotify.retryAfterUntil = Math.max(state.spotify.retryAfterUntil || 0, until)
-        })
-        throw pauseError('provider-cooldown', this.store.state.spotify.retryAfterUntil, 429)
-      }
-      if (response.status >= 500) {
-        const diagnostic = safeResponseDiagnostic(response, this.stats.lastOperation, this.now())
-        this.stats.lastHttpError = diagnostic
-        await this.store.update(state => { state.spotify.lastHttpError = diagnostic })
-      }
-      if (response.status >= 500) throw Object.assign(new Error('provider-error'), {
+      this.sent.push(this.now())
+      if (this.sent.length > this.maxPerWindow) this.sent.shift()
+      return
+    }
+  }
+
+  async sendOnce(fetchImpl, url, options) {
+    await this.reserve()
+    this.stats.requests++
+    this.stats.lastOperation = url.includes('/api/token') ? 'authorization' : url.includes('/search?') ? 'search' : 'playlist-or-profile'
+    let response
+    this.stats.lastStatus = null
+    try { response = await fetchImpl(url, options) }
+    catch (error) {
+      const networkCode = safeNetworkDiagnostic(error)
+      // Store only controlled codes and endpoint categories, never messages,
+      // request headers, URLs, token bodies or arbitrary nested error data.
+      const diagnostic = { code: networkCode, operation: this.stats.lastOperation, at: this.now() }
+      this.stats.lastNetworkError = diagnostic
+      await this.store.update(state => { state.spotify.lastNetworkError = diagnostic })
+      throw Object.assign(new Error('network-error'), { transient: true, networkCode })
+    }
+    this.stats.lastStatus = response.status
+    if (response.status === 429) {
+      const until = retryDeadline(response.headers?.get('retry-after'), this.now())
+      await this.store.update(state => {
+        state.spotify.retryAfterUntil = Math.max(state.spotify.retryAfterUntil || 0, until)
+      })
+      throw pauseError('provider-cooldown', this.store.state.spotify.retryAfterUntil, 429)
+    }
+    if (response.status >= 500) {
+      const diagnostic = safeResponseDiagnostic(response, this.stats.lastOperation, this.now())
+      this.stats.lastHttpError = diagnostic
+      await this.store.update(state => { state.spotify.lastHttpError = diagnostic })
+      throw Object.assign(new Error('provider-error'), {
         transient: true, status: response.status, retryAfter: response.headers?.get('retry-after'),
       })
-      if (response.ok && this.store.state.spotify.transientFailures) {
-        await this.store.update(state => { state.spotify.transientFailures = 0 })
-      }
-      return response
+    }
+    if (response.ok && this.store.state.spotify.transientFailures) {
+      await this.store.update(state => { state.spotify.transientFailures = 0 })
+    }
+    return response
   }
 }

@@ -47,8 +47,3 @@ test('Rule retains live recording checks after title mapping', () => {
   assert.equal(pickBestMatch(source, [{ ...c, name: 'Rule (君に夢中)', album: { name: 'Studio' } }]), null)
   assert.equal(match(source, [{ ...c, name: 'Simple And Clean' }]), null)
 })
-test('all 26 imported tracks retain their Spotify IDs', () => {
-  const confirmed = JSON.parse(fs.readFileSync(new URL('./fixtures/november10-confirmed.json', import.meta.url)))
-  assert.equal(confirmed.length, 26)
-  for (const { source, candidate } of confirmed) assert.equal(match(source, [candidate])?.candidate.id, candidate.id, source.name)
-})

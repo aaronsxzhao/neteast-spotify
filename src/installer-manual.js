@@ -9,18 +9,12 @@ export async function runManualSync(store, spotify, getRecommendations, onProgre
   if (!store.state.settings.neteaseCookie || !store.state.spotify.refreshToken || !store.state.settings.spotifyClientId) {
     throw new InstallerError('请先连接网易云和 Spotify。')
   }
-  spotify.safety?.check()
-  spotify.safety?.beginRun()
   const { SyncService } = await import('./sync.js')
-  await store.update(state => { state.settings.scheduleEnabled = false })
-  // Save a newly created destination BEFORE searching/publishing, so a paused
-  // run can resume without making another playlist or invalidating its cache.
-  if (!store.state.sync.playlistId) {
-    const playlist = await spotify.createPlaylist(store.state.settings.playlistName, false)
-    await store.update(state => {
-      state.sync.playlistId = playlist.id
-      state.sync.playlistUrl = playlist.external_urls?.spotify
-    })
-  }
-  return new SyncService(store, spotify, getRecommendations, onProgress).run({ requireExistingPlaylist: true, rejectEmptyMatches: true })
+  await store.update(state => {
+    state.settings.scheduleEnabled = false
+    if (!state.sync.playlistId) state.settings.playlistPublic = false
+  })
+  return new SyncService(store, spotify, getRecommendations, onProgress).run({
+    requireExistingPlaylist: Boolean(store.state.sync.playlistId),
+  })
 }

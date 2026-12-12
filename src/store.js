@@ -42,8 +42,10 @@ export class Store {
 
   update(mutator) {
     const operation = this.#queue.then(async () => {
-      await mutator(this.#state)
-      await this.#write()
+      const draft = structuredClone(this.#state)
+      await mutator(draft)
+      await this.#write(draft)
+      this.#state = draft
       return this.#state
     })
     this.#queue = operation.catch(() => {})
@@ -54,10 +56,10 @@ export class Store {
     return this.update(() => {})
   }
 
-  async #write() {
-    const body = `${JSON.stringify(this.#state, null, 2)}\n`
+  async #write(draft) {
+    const body = `${JSON.stringify(draft)}\n`
     await writeFile(this.tempPath, body, { mode: 0o600 })
+    await chmod(this.tempPath, 0o600)
     await rename(this.tempPath, this.statePath)
-    await chmod(this.statePath, 0o600)
   }
 }

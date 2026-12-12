@@ -24,6 +24,10 @@ export function saveTrackHints(state, matches, unmatched, now = Date.now()) {
     delete entries[keyFor(source)]
   }
   for (const match of matches) {
+    if (match.searchDiagnostics?.identityReviewRequired) {
+      delete entries[keyFor(match.source)]
+      continue
+    }
     if (match.searchStage === 'same-day-confirmed') continue
     if (/^[a-zA-Z0-9]{22}$/.test(match.spotify?.id) &&
       match.spotify.uri === `spotify:track:${match.spotify.id}`) {

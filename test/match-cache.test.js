@@ -110,3 +110,18 @@ test('Spotify adapter validates hint IDs and never treats unknown availability a
   assert.equal(tracks[0].is_playable, false)
   assert.equal(tracks[0].catalogAvailability, 'unknown')
 })
+
+test('cross-script inference is flagged for review and cannot reinforce its own retrieval hint', async () => {
+  const state = newState(), song = { ...source, ar: [{ name: '新歌手' }] }
+  const view = sourceSongView(song)
+  saveTrackHints(state, [{ ...savedMatch, source: view }], [])
+  assert.deepEqual(cachedTrackIds(state, view), [id])
+  const store = { state, async update(fn) { fn(state) } }
+  const spotify = {
+    async searchTracks() { return [candidate] },
+    async replacePlaylist() {}, async updatePlaylist() {},
+  }
+  const run = await new SyncService(store, spotify, async () => [song]).run()
+  assert.equal(run.matches[0].searchDiagnostics.identityReviewRequired, true)
+  assert.deepEqual(cachedTrackIds(state, view), [])
+})

@@ -6,7 +6,7 @@ export function reviewJobKey(job) {
   if (!['track', 'album', 'search'].includes(job?.type)) throw Error('Invalid review job type')
   if (job.type !== 'search' && !/^[A-Za-z0-9]{22}$/.test(job.id || '')) throw Error('Invalid catalog ID')
   if (job.type === 'search' && (typeof job.query !== 'string' || !job.query.trim() || job.query.length > 400)) throw Error('Invalid review query')
-  return createHash('sha256').update(JSON.stringify([job.type, job.id || job.query])).digest('hex')
+  return createHash('sha256').update(JSON.stringify([job.type, job.type === 'search' ? job.query : job.id])).digest('hex')
 }
 function trackMetadata(t) {
   return { id: t.id, name: t.name, duration_ms: t.duration_ms, is_playable: t.restrictions?.reason ? false : t.is_playable,
@@ -15,6 +15,9 @@ function trackMetadata(t) {
     album: t.album && { id: t.album.id, name: t.album.name } }
 }
 export async function runCatalogReview(client, { accountId, playlistId, jobs, progress = {}, save = async () => {} }) {
+  if (typeof accountId !== 'string' || !accountId.trim() || !/^[A-Za-z0-9]{22}$/.test(playlistId)) {
+    throw Error('Expected an account and playlist for review')
+  }
   for (const job of jobs) reviewJobKey(job)
   if (progress.accountId && progress.accountId !== accountId) throw Error('Review account changed')
   if (progress.playlistId && progress.playlistId !== playlistId) throw Error('Review playlist changed')
@@ -40,10 +43,13 @@ export async function runCatalogReview(client, { accountId, playlistId, jobs, pr
         const album = await client.request(`/albums/${job.id}`)
         // First embedded page only; continuation must be an explicit budgeted
         // job, not following an arbitrary remote next URL.
-        tracks = (album.tracks?.items || []).map(t => ({ ...t, album: { id: album.id, name: album.name } }))
+        if (!Array.isArray(album?.tracks?.items)) throw Error('Invalid album review response')
+        tracks = album.tracks.items.map(t => ({ ...t, album: { id: album.id, name: album.name } }))
         if (album.tracks?.next) progress.albumPagesPending = [...new Set([...(progress.albumPagesPending || []),job.id])]
       }
-      progress.results[key] = { job, checkedAt: new Date().toISOString(), tracks: tracks.map(trackMetadata) }
+      if (tracks.some(t => !t?.id || !t.name)) throw Error('Invalid track review response')
+      const request = job.type === 'search' ? { type: job.type, query: job.query } : { type: job.type, id: job.id }
+      progress.results[key] = { job: request, checkedAt: new Date().toISOString(), tracks: tracks.map(trackMetadata) }
       await save(progress)
     }
     delete progress.blocked

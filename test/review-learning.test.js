@@ -30,7 +30,7 @@ test('campaign subtitle normalization generalizes beyond recorded IDs without ac
  assert.ok(pickBestMatch(source,[c]))
  assert.equal(pickBestMatch(source,[{...c,artists:[{name:'Wrong Artist'}]}]),null)
  assert.equal(pickBestMatch(source,[{...c,name:'Independent Song (Japanese Version)'}]),null)
- assert.ok(pickBestMatch(source,[{...c,name:'Independent Song (Different Story)'}]).title < 1)
+ assert.equal(pickBestMatch(source,[{...c,name:'Independent Song (Different Story)'}]),null)
 })
 test('Lena original learned recording never accepts changed guest remake or karaoke',()=>{
  const row=rows.find(r=>r.source.id===22831533),c=row.candidate

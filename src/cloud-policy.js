@@ -28,7 +28,7 @@ export function cloudGate({ spotify, settings, sync: status }, {
 }
 
 export async function runCloudSync(sync, options = {}, now = new Date()) {
-  const { force = false, recoveryOnly = false, retryUnmatched = false, retrySourceIds = [], onDecision = () => {} } = options
+  const { force = false, recoveryOnly = false, onDecision = () => {} } = options
   const decision = details => { try { onDecision(details) } catch { /* Logging cannot affect policy. */ } }
   const gate = cloudGate(sync.store.state, options, now)
   if (gate.skipped) {
@@ -36,7 +36,11 @@ export async function runCloudSync(sync, options = {}, now = new Date()) {
     return gate
   }
   const { recoveryPending } = gate
-  const { sync: status } = sync.store.state
+  const { settings, sync: { checkpoint } } = sync.store.state
+  const resumeRepair = !force && recoveryPending && checkpoint?.date === dateInTimezone(settings.timezone, now) &&
+    Array.isArray(checkpoint.retrySourceIds)
+  const retryUnmatched = Boolean(options.retryUnmatched || resumeRepair)
+  const retrySourceIds = options.retryUnmatched ? options.retrySourceIds || [] : checkpoint?.retrySourceIds
   // A failed forced update may follow a successful sync on the same day.
   // Its pending cooldown still needs one recovery, cleared only on success.
   try {
@@ -48,7 +52,7 @@ export async function runCloudSync(sync, options = {}, now = new Date()) {
     if (error.source === 'github-state') throw error
     if (error.pauseReason && Number.isFinite(error.retryAt)) {
       return { paused: true, reason: error.pauseReason, retryAt: new Date(error.retryAt).toISOString(),
-        completedSongs: status.checkpoint?.completed || 0 }
+        completedSongs: sync.store.state.sync.checkpoint?.completed || 0 }
     }
     // Spotify safety already persisted its pause. Only an explicitly identified
     // provider/network failure may create another transient backoff. Program,

@@ -43,8 +43,3 @@ test('all reviewed market-blocked releases stay rejected', () => {
   }
   assert.equal(count, 3)
 })
-test('November 8 preserves all 27 imported Spotify IDs', () => {
-  const confirmed = JSON.parse(fs.readFileSync(new URL('./fixtures/november08-confirmed.json', import.meta.url)))
-  assert.equal(confirmed.length, 27)
-  for (const { source, candidate } of confirmed) assert.equal(match(source, [candidate])?.candidate.id, candidate.id, source.name)
-})

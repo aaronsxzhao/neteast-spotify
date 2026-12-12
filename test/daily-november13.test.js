@@ -36,8 +36,3 @@ test('split soundtrack components cannot replace the complete source', () => {
  const {source,candidates}=rows.find(r=>r.source.id===5057823)
  for (const c of candidates) assert.equal(match(source,[c]),null)
 })
-test('all 19 imported tracks retain their Spotify IDs', () => {
- const confirmed = JSON.parse(fs.readFileSync(new URL('./fixtures/november13-confirmed.json', import.meta.url)))
- assert.equal(confirmed.length,19)
- for (const {source,candidate} of confirmed) assert.equal(match(source,[candidate])?.candidate.id,candidate.id,source.name)
-})

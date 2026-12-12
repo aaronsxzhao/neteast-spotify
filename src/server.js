@@ -5,7 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { APP_ORIGIN, HOST, PORT, SPOTIFY_REDIRECT_URI } from './config.js'
 import { Store } from './store.js'
-import { SpotifyClient } from './spotify.js'
+import { clearSpotifySession, SpotifyClient } from './spotify.js'
 import { SyncService } from './sync.js'
 import { checkQrLogin, createQrLogin } from './netease.js'
 
@@ -138,6 +138,11 @@ async function handleApi(request, response, url) {
     return json(response, 200, { running: syncService.running, phase, sourceCount, completedSongs })
   }
 
+  if (syncService.running && url.pathname !== '/api/sync' &&
+    (request.method === 'POST' || url.pathname.startsWith('/auth/spotify'))) {
+    return json(response, 409, { error: 'Wait for the current sync to finish' })
+  }
+
   if (request.method === 'POST' && url.pathname === '/api/settings') {
     const input = await body(request)
     const hour = Number(input.scheduleHour)
@@ -155,7 +160,7 @@ async function handleApi(request, response, url) {
       const allowed = ['spotifyClientId', 'playlistName', 'playlistPublic', 'scheduleEnabled', 'scheduleHour', 'timezone']
       for (const key of allowed) if (input[key] !== undefined) data.settings[key] = input[key]
       if (input.spotifyClientId !== undefined && previousClientId && input.spotifyClientId !== previousClientId) {
-        data.spotify = {}
+        clearSpotifySession(data)
       }
       if (input.neteaseCookie?.trim()) data.settings.neteaseCookie = input.neteaseCookie.trim()
       if (input.clearNeteaseCookie) data.settings.neteaseCookie = ''

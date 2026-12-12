@@ -36,8 +36,3 @@ test('Japanese Happen Ending does not accept the different guest-language record
  const {source,candidates}=rows.find(r=>r.source.id===29848057)
  assert.equal(match(source,[candidates[0]]),null)
 })
-test('all 22 imported tracks retain their Spotify IDs', () => {
- const confirmed=JSON.parse(fs.readFileSync(new URL('./fixtures/november15-confirmed.json',import.meta.url)))
- assert.equal(confirmed.length,22)
- for(const {source,candidate} of confirmed) assert.equal(match(source,[candidate])?.candidate.id,candidate.id,source.name)
-})

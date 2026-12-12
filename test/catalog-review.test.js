@@ -13,3 +13,17 @@ test('restricted album evidence is never represented as playable',async()=>{
  assert.equal(Object.values(progress.results)[0].tracks[0].is_playable,false)
  assert.equal(progress.blocked,undefined)
 })
+
+test('review requires an expected owner and never checkpoints a malformed page as an empty album', async () => {
+  const c = client(), progress = {}
+  await assert.rejects(runCatalogReview(c, { playlistId, jobs }), /account/)
+  assert.deepEqual(c.calls, [])
+  const request = c.request.bind(c)
+  c.request = async path => path.startsWith('/albums/') ? {} : request(path)
+  await assert.rejects(runCatalogReview(c, { accountId, playlistId, progress,
+    jobs: [{ type: 'album', id: 'a'.repeat(22) }] }), /Invalid album/)
+  assert.equal(progress.requestPlanComplete, false)
+  assert.deepEqual(progress.results, {})
+  const a = { type: 'search', id: 'optional-label', query: 'alpha' }
+  assert.notEqual(reviewJobKey(a), reviewJobKey({ ...a, query: 'beta' }))
+})

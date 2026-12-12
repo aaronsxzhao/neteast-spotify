@@ -6,13 +6,46 @@ import { dateInTimezone, hourInTimezone, resolvePlaylistName } from './config.js
 
 export { dateInTimezone, hourInTimezone }
 
+const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
+
 function sameSource(left, right) {
-  return left.id === right.id && left.name === right.name && left.album === right.album &&
-    left.durationMs === right.durationMs && JSON.stringify(left.artists) === JSON.stringify(right.artists)
+  return left && Object.keys(right).every(key => JSON.stringify(left[key]) === JSON.stringify(right[key]))
+}
+
+function trackUri(track) {
+  return /^spotify:track:[a-zA-Z0-9_-]+$/.test(track?.uri) && (!track.id || track.uri === 'spotify:track:' + track.id)
+}
+
+// Bind the cursor, ordered decisions and write acknowledgment together.
+// This detects torn/local edits. Cloud confidentiality and authentication
+// are independently provided by encrypted storage.
+function seal(checkpoint) {
+  const { digest: checksum, ...fields } = checkpoint
+  return digest(fields)
+}
+
+function resumable(saved, signature, songs, sources, legacySignature) {
+  if (!saved || !Number.isSafeInteger(saved.completed) || saved.completed > songs.length ||
+    !Array.isArray(saved.matches) || !Array.isArray(saved.unmatched) ||
+    saved.completed !== saved.matches.length + saved.unmatched.length ||
+    (saved.itemsWrittenFor && saved.completed !== songs.length) ||
+    !saved.matches.every(match => trackUri(match?.spotify))) return false
+  if (saved.signature === signature) return saved.digest === seal(saved)
+  // v2 had no decision checksum. Validate each source against the prefix and
+  // re-score the available evidence before reusing a legacy cloud checkpoint.
+  if (saved.digest || saved.signature !== legacySignature()) return false
+  let hit = 0, miss = 0
+  for (let i = 0; i < saved.completed; i++) {
+    const match = saved.matches[hit]
+    if (sameSource(match?.source, sources[i]) && reusableMatch(songs[i], match)) hit++
+    else if (sameSource(saved.unmatched[miss], sources[i])) miss++
+    else return false
+  }
+  return true
 }
 
 function reusableMatch(song, { spotify, alternateVersion }) {
-  if (!spotify?.uri?.startsWith('spotify:track:')) return false
+  if (!trackUri(spotify)) return false
   // Older reports may have only a URI. Reports with metadata must still pass
   // the current rules, so repairing other tracks cannot preserve an old false match.
   if (!spotify.name || !spotify.artists?.length) return true
@@ -46,10 +79,25 @@ export class SyncService {
     return this.#running
   }
 
-  async #run({ scheduled = false, requireExistingPlaylist = false, rejectEmptyMatches = false, retryUnmatched = false, retrySourceIds = [] } = {}) {
-    const { settings, sync } = this.store.state
+  async #run({ scheduled = false, requireExistingPlaylist = false, retryUnmatched = false, retrySourceIds = [] } = {}) {
+    const { sync } = this.store.state
+    const settings = { ...this.store.state.settings }
     const date = dateInTimezone(settings.timezone)
+    const ownerOf = state => state.spotify.profile?.id ?? state.sync.ownerId
+    const owner = ownerOf(this.store.state)
+    const initialDestination = sync.playlistId
+    let playlistId = initialDestination
+    let playlistUrl = sync.playlistUrl
+    const checkDestination = () => {
+      const current = this.store.state
+      if (current.sync.playlistId !== playlistId || ownerOf(current) !== owner ||
+        current.settings.spotifyClientId !== settings.spotifyClientId || !current.spotify.refreshToken ||
+        current.settings.neteaseCookie !== settings.neteaseCookie || dateInTimezone(current.settings.timezone) !== date) {
+        throw new Error('Sync date, account or destination changed. Start a fresh sync.')
+      }
+    }
     this.progress('sync-preflight')
+    if (sync.ownerId && sync.ownerId !== owner) throw new Error('Spotify playlist owner changed')
     if (scheduled && sync.lastSyncedDate === date) return { skipped: true, reason: 'already-synced' }
     this.spotify.safety?.check()
     if (this.spotify.beginRun) this.spotify.beginRun({ deferCatalogPersistence: true })
@@ -66,48 +114,55 @@ export class SyncService {
     try {
       this.progress('netease-fetch')
       const songs = await this.getRecommendations(settings.neteaseCookie)
+      if (!Array.isArray(songs) || !songs.length || songs.some(song => typeof song?.name !== 'string' || !song.name.trim())) {
+        throw new Error('Invalid or empty NetEase recommendations')
+      }
       const sources = songs.map(sourceSongView)
       this.progress('checkpoint-load', { sourceCount: songs.length })
-      const signature = createHash('sha256').update(JSON.stringify({ version: 2, date,
-        playlistId: sync.playlistId, songs: sources, retryUnmatched, retrySourceIds })).digest('hex')
-      if (sync.checkpoint?.signature !== signature) {
-        await this.store.update(state => {
-          state.sync.checkpoint = { signature, date, completed: 0, matches: [], unmatched: [] }
-          state.sync.searchCache = {}
-        })
-      }
-      const checkpoint = this.store.state.sync.checkpoint
-      const matches = [...checkpoint.matches]
-      const unmatched = [...checkpoint.unmatched]
-      const saveProgress = async completed => {
+      const repair = retryUnmatched ? { retrySourceIds: [...new Set(retrySourceIds.map(String))].sort() } : {}
+      const plan = digest({ version: 3, date, owner, client: settings.spotifyClientId, songs: sources, ...repair })
+      const signatureFor = id => digest([plan, id])
+      const legacy = () => digest({ version: 2, date, playlistId, songs: sources, retryUnmatched, retrySourceIds })
+      const saved = resumable(sync.checkpoint, signatureFor(playlistId), songs, sources, legacy) ? sync.checkpoint : null
+      const matches = [...(saved?.matches || [])]
+      const unmatched = [...(saved?.unmatched || [])]
+      const saveProgress = async (itemsWrittenFor, destination) => {
+        checkDestination()
+        const completed = matches.length + unmatched.length
         this.progress('checkpoint-save', { completedSongs: completed, matchedCount: matches.length, unmatchedCount: unmatched.length })
+        const id = destination?.id || playlistId
+        const next = { signature: signatureFor(id), date, ...repair, completed,
+          matches: [...matches], unmatched: [...unmatched], itemsWrittenFor }
+        next.digest = seal(next)
         await this.store.update(state => {
-          state.sync.checkpoint = { signature, date, completed, matches: [...matches], unmatched: [...unmatched] }
+          if (destination) {
+            state.sync.playlistId = id
+            state.sync.playlistUrl = destination.external_urls?.spotify
+          }
+          state.sync.ownerId = owner
+          state.sync.checkpoint = next
           state.sync.searchCache = {}
         })
       }
+      if (!saved) await saveProgress()
       const previous = sync.lastSuccessfulRun
       const sameDayRepair = retryUnmatched && previous?.date === date && previous.playlistId === sync.playlistId
       const reusable = sameDayRepair ? previous.matches || [] : []
-      const selected = new Set(retrySourceIds.map(String))
+      const selected = new Set(repair.retrySourceIds)
 
-      for (let index = checkpoint.completed; index < songs.length; index++) {
+      for (let index = saved?.completed || 0; index < songs.length; index++) {
         this.progress('matching', { completedSongs: index, sourceCount: songs.length })
         const song = songs[index]
         const source = sources[index]
         // Explicit repair mode only: keep today's already confirmed entries,
         // but re-search if any identity field changed. Never reuse misses.
         const cached = reusable.find(match => sameSource(match.source, source) && reusableMatch(song, match))
-        if (cached) {
-          matches.push({ ...cached, source, searchStage: 'same-day-confirmed' })
-          await saveProgress(index + 1)
-          continue
-        }
-        const deferred = sameDayRepair && selected.size && !selected.has(String(song.id)) &&
+        const deferred = !cached && sameDayRepair && selected.size && !selected.has(String(song.id)) &&
           previous.unmatched?.find(miss => sameSource(miss, source))
-        if (deferred) {
-          unmatched.push({ ...deferred, ...source })
-          await saveProgress(index + 1)
+        if (cached || deferred) {
+          if (cached) matches.push({ ...cached, source, searchStage: 'same-day-confirmed' })
+          else unmatched.push({ ...deferred, ...source })
+          await saveProgress()
           continue
         }
         const diagnostics = {}
@@ -127,6 +182,7 @@ export class SyncService {
         })
 
         if (match) {
+          if (!trackUri(match.candidate)) throw new Error('Invalid Spotify track URI')
           matches.push({
             source,
             spotify: {
@@ -148,33 +204,40 @@ export class SyncService {
         } else {
           unmatched.push({ ...source, diagnostics })
         }
-        await saveProgress(index + 1)
+        await saveProgress()
       }
 
-      if (rejectEmptyMatches && matches.length === 0) throw new Error('No confident matches; keeping the existing playlist')
+      if (!matches.length) {
+        // A terminal empty checkpoint would replay the same empty decision
+        // forever. Preserve the last good playlist and allow fresh retrieval.
+        await this.store.update(({ sync }) => { delete sync.checkpoint; delete sync.searchCache })
+        throw new Error('No confident matches; keeping the existing playlist')
+      }
 
-      let playlistId = sync.playlistId
-      let playlistUrl = sync.playlistUrl
-      if (!playlistId) {
+      const createDestination = async () => {
+        checkDestination()
         const playlist = await this.spotify.createPlaylist(resolvePlaylistName(settings.playlistName), settings.playlistPublic)
+        if (!playlist?.id) throw new Error('Spotify did not return a playlist ID')
+        await saveProgress(undefined, playlist)
         playlistId = playlist.id
         playlistUrl = playlist.external_urls?.spotify
       }
-
-      if (this.store.state.sync.checkpoint.itemsWrittenFor !== playlistId) {
+      if (!playlistId) await createDestination()
+      checkDestination()
+      if (saved?.itemsWrittenFor !== playlistId) {
         this.progress('playlist-write', { matchedCount: matches.length, unmatchedCount: unmatched.length })
         const uris = matches.map(match => match.spotify.uri)
         try {
           await this.spotify.replacePlaylist(playlistId, uris)
         } catch (error) {
-          if (error.status !== 404 || requireExistingPlaylist) throw error
-          const playlist = await this.spotify.createPlaylist(resolvePlaylistName(settings.playlistName), settings.playlistPublic)
-          playlistId = playlist.id
-          playlistUrl = playlist.external_urls?.spotify
+          if (error.status !== 404 || requireExistingPlaylist || !initialDestination || error.operation === 'authorization') throw error
+          await createDestination()
+          checkDestination()
           await this.spotify.replacePlaylist(playlistId, uris)
         }
-        await this.store.update(state => { state.sync.checkpoint.itemsWrittenFor = playlistId })
+        await saveProgress(playlistId)
       }
+      checkDestination()
 
       const alternateVersionCount = matches.filter(match => match.alternateVersion).length
       this.progress('playlist-metadata')
@@ -199,6 +262,7 @@ export class SyncService {
         playlistId,
         playlistUrl,
       }
+      checkDestination()
       this.progress('save-success')
       await this.store.update((data) => {
         data.sync.playlistId = playlistId
@@ -207,10 +271,13 @@ export class SyncService {
         data.sync.lastRun = run
         data.sync.lastSuccessfulRun = run
         saveTrackHints(data, matches, unmatched)
-        delete data.spotify.retryAfterUntil
-        delete data.spotify.retryNotBefore
-        delete data.spotify.pauseReason
-        delete data.spotify.transientFailures
+        const now = this.spotify.safety?.now?.() ?? Date.now()
+        if (!(data.spotify.retryAfterUntil > now)) delete data.spotify.retryAfterUntil
+        if (!(data.spotify.retryNotBefore > now)) {
+          delete data.spotify.retryNotBefore
+          delete data.spotify.pauseReason
+          delete data.spotify.transientFailures
+        }
         delete data.sync.checkpoint
         delete data.sync.searchCache
         data.sync.history = [run, ...(data.sync.history || [])].slice(0, 14)

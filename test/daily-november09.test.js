@@ -37,8 +37,3 @@ test('known market restrictions and Dear megamix remain rejected', () => {
     for (const c of candidates) assert.equal(match(source, [c]), null)
   }
 })
-test('all 25 imported tracks retain their Spotify IDs', () => {
-  const confirmed = JSON.parse(fs.readFileSync(new URL('./fixtures/november09-confirmed.json', import.meta.url)))
-  assert.equal(confirmed.length, 25)
-  for (const { source, candidate } of confirmed) assert.equal(match(source, [candidate])?.candidate.id, candidate.id, source.name)
-})

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Store } from './store.js'
-import { SpotifyClient } from './spotify.js'
+import { clearSpotifySession, SpotifyClient } from './spotify.js'
 import { createQrLogin, checkQrLogin } from './netease.js'
 import { GitHubInstaller, InstallerError, installerMessage } from './installer-github.js'
 import { SPOTIFY_REDIRECT_URI, APP_ORIGIN } from './config.js'
@@ -130,10 +130,7 @@ export async function createInstallerServer({ directory, origin = APP_ORIGIN, se
         const id = String(input.clientId || '').trim()
         if (!/^[a-fA-F0-9]{32}$/.test(id)) throw new InstallerError('Client ID 应为 32 位字母数字，请从你自己的 Spotify 应用设置中复制。不要填写 Client Secret。')
         await store.update(state => {
-          if (state.settings.spotifyClientId !== id) {
-            const { requestTimes, retryAfterUntil, retryNotBefore, pauseReason, transientFailures } = state.spotify
-            state.spotify = { requestTimes, retryAfterUntil, retryNotBefore, pauseReason, transientFailures }
-          }
+          if (state.settings.spotifyClientId !== id) clearSpotifySession(state)
           state.settings.spotifyClientId = id; state.settings.scheduleEnabled = false
         })
         return respond(res, 200, { url: await spotify.beginAuthorization() })
@@ -142,10 +139,7 @@ export async function createInstallerServer({ directory, origin = APP_ORIGIN, se
         editable()
         if (url.searchParams.get('error')) { res.writeHead(302, { location: '/?spotify=denied' }); return res.end() }
         try {
-          const oldOwner = store.state.setupSpotifyUserId || store.state.installer?.spotifyUserId
-          const { profile } = await spotify.completeAuthorization(url.searchParams.get('code'), url.searchParams.get('state'))
-          if (oldOwner && oldOwner !== profile.id) await store.update(state => { state.sync = { history: [] } })
-          await store.update(state => { state.setupSpotifyUserId = profile.id })
+          await spotify.completeAuthorization(url.searchParams.get('code'), url.searchParams.get('state'))
           res.writeHead(302, { location: '/?spotify=connected' }); return res.end()
         } catch { res.writeHead(302, { location: '/?spotify=error' }); return res.end() }
       }

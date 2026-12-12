@@ -122,3 +122,20 @@ test('saved cooldown blocks manual HTTP sync with no provider requests', async t
   const result = await send('/api/sync', { consent: true })
   assert.equal(result.body.paused, true); assert.equal(result.body.until, until); assert.equal(spotify.calls.create, 0)
 })
+
+test('a failed local state edit or write cannot contaminate subsequent saves', async t => {
+  const store = await fixture(t)
+  const oldPath = store.tempPath
+  await assert.rejects(store.update(state => {
+    state.sync.playlistId = 'wrong'
+    throw Error('rejected edit')
+  }), /rejected edit/)
+  assert.equal(store.state.sync.playlistId, undefined)
+  store.tempPath = path.join(store.directory, 'nonexistent', 'state.tmp.json')
+  await assert.rejects(store.update(state => { state.spotify.refreshToken = 'wrong-account' }), { code: 'ENOENT' })
+  store.tempPath = oldPath
+  await store.save()
+  const persisted = await new Store({ directory: store.directory }).load()
+  assert.equal(persisted.sync.playlistId, undefined)
+  assert.equal(persisted.spotify.refreshToken, 'fake-refresh')
+})

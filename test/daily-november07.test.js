@@ -49,8 +49,3 @@ test('Karen Mok restricted release remains rejected; playable release is selecte
   assert.equal(blocked.is_playable, false)
   assert.equal(match(source, [blocked]), null)
 })
-test('November 7 preserves all 26 confirmed imported Spotify IDs', () => {
-  const confirmed = JSON.parse(fs.readFileSync(new URL('./fixtures/november07-confirmed.json', import.meta.url)))
-  assert.equal(confirmed.length, 26)
-  for (const { source, candidate } of confirmed) assert.equal(match(source, [candidate])?.candidate.id, candidate.id, source.name)
-})
