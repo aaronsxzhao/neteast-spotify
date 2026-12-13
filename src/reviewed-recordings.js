@@ -295,6 +295,60 @@ const recordings = [
     },
     "evidence": "https://www.youtube.com/watch?v=46FJtHQEW2Y",
     "verifiedAt": "2026-12-08T10:33:48.420Z"
+  },
+  {
+    "source": {
+      "id": 424474255,
+      "name": "혜화동",
+      "artists": ["动物园"],
+      "album": "다시가본 동물원",
+      "durationMs": 216293
+    },
+    "target": {
+      "id": "6KsUOp85auZgdfgau8gSiZ",
+      "name": "Hyehwa dong",
+      "artists": ["Zoo"],
+      "album": "Zoo I Went Back To Again",
+      "durationMs": 216317
+    },
+    "evidence": "https://www.youtube.com/watch?v=fmGsgCL8ACE",
+    "verifiedAt": "2026-12-13T10:35:14.868Z"
+  },
+  {
+    "source": {
+      "id": 5392945,
+      "name": "청춘",
+      "artists": ["Sanulrim"],
+      "album": "산울림 제7집 - 가지 마오",
+      "durationMs": 208053
+    },
+    "target": {
+      "id": "7rIiu97UsN0brfS4x6ZODM",
+      "name": "Younger Days",
+      "artists": ["Sanullim"],
+      "album": "The Story Of Sanullim Complete Studio Recordings",
+      "durationMs": 208053
+    },
+    "evidence": "https://musicbrainz.org/release/be5af1aa-34f6-4257-a292-22ca5a0b4a16",
+    "verifiedAt": "2026-12-13T10:38:02.895Z"
+  },
+  {
+    "source": {
+      "id": 829349,
+      "name": "知らない街にふたりぼっち",
+      "artists": ["Sunny Day Service"],
+      "album": "爱と笑いの夜",
+      "durationMs": 229854
+    },
+    "target": {
+      "id": "6LKouMxGdZE6QJMDl0hwNQ",
+      "name": "Shiranai Machi ni Futaribotchi",
+      "artists": ["Sunny Day Service"],
+      "album": "Ai to Warai no Yoru",
+      "durationMs": 229800
+    },
+    "evidence": "https://www.sokabekeiichi.com/about/",
+    "verifiedAt": "2026-12-13T10:38:10.877Z"
   }
 ]
 const clean = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim()

@@ -1,0 +1,245 @@
+[
+  {
+    "source": {
+      "id": 424474255,
+      "name": "혜화동",
+      "ar": [
+        {
+          "name": "动物园"
+        }
+      ],
+      "al": {
+        "name": "다시가본 동물원",
+        "tns": [
+          "再次去的动物园"
+        ]
+      },
+      "dt": 216293,
+      "tns": [
+        "惠化洞",
+        "Hyehwa dong"
+      ]
+    },
+    "query": "track:\"Hyehwa dong\" artist:\"Zoo\"",
+    "expectedId": "6KsUOp85auZgdfgau8gSiZ",
+    "candidates": [
+      {
+        "id": "6KsUOp85auZgdfgau8gSiZ",
+        "name": "Hyehwa dong",
+        "duration_ms": 216317,
+        "is_playable": true,
+        "artists": [
+          { "id": "1AiKqlueSOrysU3eLOkS3y", "name": "Zoo" }
+        ],
+        "album": { "id": "5vznB2WJLEMS68Pj4vbLEv", "name": "Zoo I Went Back To Again" }
+      },
+      {
+        "id": "3UmpjnoyZrRJfJcEqFZRyX",
+        "name": "Hyehwadong",
+        "duration_ms": 244532,
+        "is_playable": true,
+        "artists": [
+          { "id": "1AiKqlueSOrysU3eLOkS3y", "name": "Zoo" },
+          { "id": "0qkaa4RLU2yKWKEkYjvrCO", "name": "동물원" }
+        ],
+        "album": { "id": "39jHdsYxXX3WfAMLQEZHrx", "name": "Zoo 2nd Album (Writing a Letter on a Cloudy Day in Autumn/On a Night Full of Starlight)" }
+      }
+    ]
+  },
+  {
+    "source": {
+      "id": 5392945,
+      "name": "청춘",
+      "ar": [
+        {
+          "name": "Sanulrim"
+        }
+      ],
+      "al": {
+        "name": "산울림 제7집 - 가지 마오"
+      },
+      "dt": 208053,
+      "tns": [
+        "青春"
+      ]
+    },
+    "query": "track:\"Younger Days\" artist:\"Sanullim\"",
+    "expectedId": "7rIiu97UsN0brfS4x6ZODM",
+    "candidates": [
+      {
+        "id": "1l89Esm79YNAnF2Rq3Nn5s",
+        "name": "Younger Days",
+        "duration_ms": 211266,
+        "is_playable": true,
+        "artists": [
+          { "id": "04cr7qH71klBu2x9H7c0Iw", "name": "Sanullim" }
+        ],
+        "album": { "id": "4Rog5RmQd9vjTiSDe8Ly5K", "name": "Sanullim Vol. 7 - Please Don't Go" }
+      },
+      {
+        "id": "2q0qoujqKA69eJyXKFGgP0",
+        "name": "Younger Days - Original Version",
+        "duration_ms": 213666,
+        "is_playable": true,
+        "artists": [
+          { "id": "04cr7qH71klBu2x9H7c0Iw", "name": "Sanullim" }
+        ],
+        "album": { "id": "5WD3ouTqnRZunhDuAOalWC", "name": "The Story Of Sanullim Complete Studio Recordings" }
+      },
+      {
+        "id": "7rIiu97UsN0brfS4x6ZODM",
+        "name": "Younger Days",
+        "duration_ms": 208053,
+        "is_playable": true,
+        "artists": [
+          { "id": "04cr7qH71klBu2x9H7c0Iw", "name": "Sanullim" }
+        ],
+        "album": { "id": "5WD3ouTqnRZunhDuAOalWC", "name": "The Story Of Sanullim Complete Studio Recordings" }
+      },
+      {
+        "id": "5kBMXoSpdyR2pwtiTj2q1Y",
+        "name": "Younger Days - 2023 Remastered",
+        "duration_ms": 211586,
+        "is_playable": true,
+        "artists": [
+          { "id": "04cr7qH71klBu2x9H7c0Iw", "name": "Sanullim" }
+        ],
+        "album": { "id": "2ZpeOAfAE5n4TXydRQCCJI", "name": "Sanullim Vol. 7 - Please Don't Go (2023 Remastered)" }
+      }
+    ]
+  },
+  {
+    "source": {
+      "id": 829349,
+      "name": "知らない街にふたりぼっち",
+      "ar": [
+        {
+          "name": "Sunny Day Service"
+        }
+      ],
+      "al": {
+        "name": "爱と笑いの夜"
+      },
+      "dt": 229854,
+      "tns": [
+        "不知名的街道上两人独行"
+      ]
+    },
+    "query": "track:\"Shiranai Machi ni Futaribotchi\" artist:\"Sunny Day Service\"",
+    "expectedId": "6LKouMxGdZE6QJMDl0hwNQ",
+    "candidates": [
+      {
+        "id": "6LKouMxGdZE6QJMDl0hwNQ",
+        "name": "Shiranai Machi ni Futaribotchi",
+        "duration_ms": 229800,
+        "is_playable": true,
+        "artists": [
+          { "id": "4cSyPcpldERtF4eL3NB9dn", "name": "Sunny Day Service" }
+        ],
+        "album": { "id": "1B4blpLjJ2hhlAcAtOzLwI", "name": "Ai to Warai no Yoru" }
+      }
+    ]
+  },
+  {
+    "source": {
+      "id": 566502,
+      "name": "残り火",
+      "ar": [
+        {
+          "name": "五輪真弓"
+        }
+      ],
+      "al": {
+        "name": "五輪真弓"
+      },
+      "dt": 220706,
+      "tns": [
+        "残火"
+      ]
+    },
+    "query": "track:\"残り火\" artist:\"Mayumi Itsuwa\"",
+    "expectedId": "1IuFEG8AcvuHbPUF8eiz4o",
+    "candidates": [
+      {
+        "id": "7pN2kMfrvukR8VFqBV6GuD",
+        "name": "残り火",
+        "duration_ms": 219760,
+        "is_playable": true,
+        "artists": [
+          { "id": "2nVXKyk0tpwNNdD8BBcqvH", "name": "Mayumi Itsuwa" }
+        ],
+        "album": { "id": "037PXvalMDJm9hT0NdgYJ7", "name": "残り火 (2023 Remastered)" }
+      },
+      {
+        "id": "2loyXjAzM6kHN3elEPHqjz",
+        "name": "残り火",
+        "duration_ms": 219133,
+        "is_playable": true,
+        "artists": [
+          { "id": "2nVXKyk0tpwNNdD8BBcqvH", "name": "Mayumi Itsuwa" }
+        ],
+        "album": { "id": "6J5WHSWKfq8ej1aEVerqOr", "name": "残り火" }
+      },
+      {
+        "id": "2jKRnGXxMROR86YNjUXLRD",
+        "name": "残り火",
+        "duration_ms": 219066,
+        "is_playable": true,
+        "artists": [
+          { "id": "2nVXKyk0tpwNNdD8BBcqvH", "name": "Mayumi Itsuwa" }
+        ],
+        "album": { "id": "52GMVBu1oO0msn9qgRcxGj", "name": "Anniversary Eve 〜Brand-new Best〜" }
+      },
+      {
+        "id": "6PJseLheCDwmCl0VaRXVNQ",
+        "name": "残り火",
+        "duration_ms": 221413,
+        "is_playable": true,
+        "artists": [
+          { "id": "2nVXKyk0tpwNNdD8BBcqvH", "name": "Mayumi Itsuwa" }
+        ],
+        "album": { "id": "72ZBVbsLx2lCIT0t9UMi8U", "name": "五輪真弓40周年記念ベストアルバム「Lovers&Friends」" }
+      },
+      {
+        "id": "4lEbn7ZotK6c0szsPvmYZr",
+        "name": "残り火",
+        "duration_ms": 220906,
+        "is_playable": true,
+        "artists": [
+          { "id": "2nVXKyk0tpwNNdD8BBcqvH", "name": "Mayumi Itsuwa" }
+        ],
+        "album": { "id": "0x5bECZPcth0AdEUGRzRwy", "name": "残り火" }
+      },
+      {
+        "id": "52mn3TRtBLGclvh85894o8",
+        "name": "残り火",
+        "duration_ms": 221026,
+        "is_playable": true,
+        "artists": [
+          { "id": "2nVXKyk0tpwNNdD8BBcqvH", "name": "Mayumi Itsuwa" }
+        ],
+        "album": { "id": "4WByIwg0wIGmrrpzqImbRJ", "name": "GOLDEN☆BEST五輪真弓－スペシャルセレクション－" }
+      },
+      {
+        "id": "1IuFEG8AcvuHbPUF8eiz4o",
+        "name": "残り火",
+        "duration_ms": 220693,
+        "is_playable": true,
+        "artists": [
+          { "id": "2nVXKyk0tpwNNdD8BBcqvH", "name": "Mayumi Itsuwa" }
+        ],
+        "album": { "id": "2Ne3Bu9vEUe2va6MbXgk5k", "name": "NOW & FOREVER 〜五輪真弓ベストコレクション〜" }
+      },
+      {
+        "id": "41x4C3XrDac4dRtR3xGaC2",
+        "name": "残り火",
+        "duration_ms": 220520,
+        "is_playable": true,
+        "artists": [
+          { "id": "2nVXKyk0tpwNNdD8BBcqvH", "name": "Mayumi Itsuwa" }
+        ],
+        "album": { "id": "7yf4Eygzvew1UghXl1pdRM", "name": "GOLDEN☆BEST deluxe 五輪真弓　コンプリート・シングルコレクション" }
+      }
+    ]
+  }
+]

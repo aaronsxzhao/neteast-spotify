@@ -312,6 +312,7 @@ const ARTIST_ALIASES = new Map([
   ['温岚', ['Landy Wen']],
   ['小田和正', ['Kazumasa Oda']],
   ['竹内まりや', ['Mariya Takeuchi']],
+  ['五輪真弓', ['Mayumi Itsuwa']],
   ['松原みき', ['Miki Matsubara']],
   ['二宮愛', ['Ai Ninomiya']],
   ['ヒグチアイ', ['Ai Higuchi']],
@@ -706,6 +707,17 @@ function recordingTitle(value) {
     .replace(/\s*(?:[-–—]|\()\s*(?:(?:19|20)\d{2}\s+)?(?:live|acoustic|unplugged|remaster(?:ed|ing)?)\b.*$/i, '').trim()
 }
 
+// A bracketed edition is stripped by recordingTitle, but a dash subtitle
+// may be meaningful. Require the entire edition AND base on both sides.
+function sameNamedEdition(left, right) {
+  const split = name => String(name).normalize('NFKC').toLowerCase().trim()
+    .match(/^(.+?)(?:\s*\(([^()]+)\)|\s+[-–—]\s+([^()]+))$/u)
+  const a = split(left), b = split(right)
+  if (!a || !b || a[1] !== b[1]) return false
+  const [bracket, dash] = a[2] ? [a[2], b[3]] : [b[2], a[3]]
+  return bracket === dash && /\b(?:version|ver\.?)$/u.test(bracket)
+}
+
 function directorEdition(value) {
   return String(value).normalize('NFKC').match(/(?:\(|\s+[-–—]\s*)M-(\d+)\s+Director['’]s\s+Edit\.?\s+Version\s*(?:\)|$)/iu)?.[1] || ''
 }
@@ -904,7 +916,11 @@ function* planSearch(song) {
   const primaryAliases = searchableArtists({ ...song, ar: (song.ar || song.artists || []).slice(0, 1) })
     .filter(artist => newArtists.includes(artist))
   const withAliases = plan => interleave([plan(titles, artists), plan(titles.slice(0, 1), primaryAliases.slice(0, 1))])
-  yield stage('metadata', withAliases(combined))
+  // A reviewed ID can be missing from a direct lookup. Search the verified
+  // pair together without making either translated field a global alias.
+  const target = reviewedRecording(song)?.target
+  const paired = target ? combined([target.name], target.artists.slice(0, 1)) : []
+  yield stage('metadata', [...paired, ...withAliases(combined)])
   yield stage('title-only', titleOnly(titles))
   yield stage('free-text', withAliases(plain))
 
@@ -914,7 +930,8 @@ function* planSearch(song) {
   const albumQueries = (credits) => interleave(albums.map(album => [
     ...credits.map(artist => `album:"${quoted(album)}" artist:"${quoted(artist)}"`),
     ...titles.slice(0, 4).map(title => `track:"${quoted(title)}" album:"${quoted(album)}"`),
-    ...titles.slice(0, 2).map(title => `${quoted(title)} ${quoted(album)}`),
+    ...titles.slice(0, 2).filter(title => quoted(title).toLowerCase() !== quoted(album).toLowerCase())
+      .map(title => `${quoted(title)} ${quoted(album)}`),
   ]))
   yield stage('album', albumQueries(artists))
   const allTitles = songTitles(song)
@@ -1065,6 +1082,10 @@ function evidence(song, candidate, options) {
     title = Math.max(title, 0.98)
   }
   const matchingCredits = completeRoster || (primaryMatch && songArtists(song).length === 1 && spotifyArtists.length === 1)
+  if (title < 1 && matchingCredits && difference <= 2500 && sameNamedEdition(song.name, candidate.name)) {
+    titleEvidence = 'same-named-edition'
+    title = 1
+  }
   const sourceLanguage = languageEdition(song.name)
   const japaneseTitleCorroborated = difference <= 250 && matchingCredits &&
     (!sourceLanguage || sourceLanguage === 'japanese') && exactRelease(song, candidate) && annotatedJapaneseTitle(song, candidate)
@@ -1126,16 +1147,16 @@ function evidence(song, candidate, options) {
   // not rescued merely by script/duration coincidence (e.g. SPITZ covers).
   const primaryHasAlias = artistOptions?.manual !== false && metadataNames((song.ar || song.artists || [])[0])
     .some(name => catalogAliases(ARTIST_ALIASES, name).length > 0)
-  // A reviewed pointer must still prove its credit, not use a cross-script
-  // coincidence if the fetched metadata unexpectedly names another artist.
-  const reviewedPointer = knownTrackIds(song).includes(candidate.id)
+  // Once the source has a reviewed identity, an unrelated ID returned after
+  // a failed lookup must prove the credit too, even on the same release.
+  const reviewedIds = knownTrackIds(song)
   // A distinctive title can compensate for missing album metadata. When both
   // releases are named, conflicting album names and near-equal timings do not prove
   // that the two artist credits describe the same performer.
   const albumCorroborates = album >= 0.75 || (distinctive && (!songAlbum(song) || !candidate.album?.name))
   // Without a verified identity, a missing collaborator is contradictory
   // evidence even if the recording title, release and duration coincide.
-  const crossLanguage = !reviewedPointer && !primaryHasAlias && crossScript && title >= 0.98 &&
+  const crossLanguage = !reviewedIds.length && !primaryHasAlias && crossScript && title >= 0.98 &&
     songArtists(song).length === spotifyArtists.length && difference <= 2500 && albumCorroborates
   // A release can omit a language label in its track title. Only use verified
   // metadata for a matching fingerprint, and preserve any explicit edition.
@@ -1155,7 +1176,7 @@ function evidence(song, candidate, options) {
   // A known composer does not establish the singers/roles on the recording.
   // Mixed composer + CV rosters must be complete and tightly corroborated.
   // Never merge two explicitly different roles played by the same actor.
-  const reviewedCast = CATALOG_HINTS.get(String(song.id))?.requireCompleteRoster && knownTrackIds(song).length > 0
+  const reviewedCast = CATALOG_HINTS.get(String(song.id))?.requireCompleteRoster && reviewedIds.length > 0
   const literalRoster = JSON.stringify(songArtists(song).map(artistKey).sort()) === JSON.stringify(spotifyArtists.map(artistKey).sort())
   const castConflict = (reviewedCast || voiceRoster(songArtists(song)).hasCast || voiceRoster(spotifyArtists).hasCast) &&
     !completeRoster && !literalRoster && identityEvidence !== 'complete-voice-cast'
@@ -1350,12 +1371,13 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
   const searched = new Set()
   const evidenceSeen = new Set()
   const fullEvidence = new WeakMap()
-  // Artist evidence is shared at all stages. Only reviewed titles and
-  // recording fingerprints can make the two scoring policies differ.
+  // Artist and verified recording evidence are shared at all stages.
+  const targetId = reviewedRecording(song)?.target.id
   const originalTitles = songTitles(song, { manual: false })
-  const metadataEvidence = reviewedRecording(song) || songTitles(song).length !== originalTitles.length
+  const metadataEvidence = songTitles(song).length !== originalTitles.length
     ? new WeakMap() : fullEvidence
   const evaluate = (candidate, manual = true) => {
+    if (targetId && candidate.id === targetId) manual = true
     const scores = manual ? fullEvidence : metadataEvidence
     if (!scores.has(candidate)) scores.set(candidate, evidence(song, candidate, { manual, artistManual: true }))
     return scores.get(candidate)
@@ -1393,12 +1415,19 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
     let changed = false
     for (const candidate of items) {
       if (!candidate) continue
+      // Search and album results must meet the same requirements as a live
+      // direct lookup. A stale ID alone cannot validate a recording.
+      const isTarget = targetId && candidate.id === targetId
+      if (isTarget && !reviewedCandidate(song, candidate)) {
+        if (candidates.delete(targetId)) rankings.clear()
+        continue
+      }
       const key = candidate.id || candidate.uri || JSON.stringify(candidate)
       // An existing ID with better metadata is also new evidence.
       const previous = candidates.get(key)
       // A search response without availability must not erase a known denial
       // for the same Spotify ID. An explicitly playable relink/reissue can win.
-      const merged = previous && !playable(previous) && candidate.is_playable !== true
+      const merged = (isTarget || (previous && !playable(previous))) && candidate.is_playable !== true
         ? { ...candidate, is_playable: false } : candidate
       if (previous && (previous === merged || JSON.stringify(previous) === JSON.stringify(merged))) continue
       rankings.clear()
@@ -1483,7 +1512,7 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
     // same-song/same-primary alternate checks still apply, including vocal,
     // language and complete CV roster guards. Unknown availability falls back.
     if (allowAlternateVersions) {
-      const alternate = pickAlternateVersion(song, items.filter(item => item.is_playable === true))
+      const alternate = rank(true, true)
       if (alternate) return finish({ ...alternate, earlyExit: true })
     }
     // Even an unavailable known recording may have a playable reissue. Continue
