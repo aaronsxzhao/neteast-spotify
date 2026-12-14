@@ -313,6 +313,13 @@ const ARTIST_ALIASES = new Map([
   ['小田和正', ['Kazumasa Oda']],
   ['竹内まりや', ['Mariya Takeuchi']],
   ['五輪真弓', ['Mayumi Itsuwa']],
+  // Label credits and album positions in docs/catalog-review-2026-12-14.md.
+  ['きのこ帝国', ['Kinokoteikoku']],
+  ['ミツメ', ['mitsume']],
+  ['平原綾香', ['Ayaka Hirahara']],
+  ['土岐麻子', ['Asako Toki']],
+  ['岡村孝子', ['Takako Okamura']],
+  ['福原美穂', ['Miho Fukuhara']],
   ['松原みき', ['Miki Matsubara']],
   ['二宮愛', ['Ai Ninomiya']],
   ['ヒグチアイ', ['Ai Higuchi']],
@@ -453,6 +460,14 @@ function metadataNames(entity = {}) {
     ...strings(entity.alia), ...strings(entity.alias)].filter((value) => typeof value === 'string')
 }
 
+function withoutSaleNote(title) {
+  // Preserve the actual lettering. Stripping the note and collapsing spaces
+  // in a single step loses the spelling used by some releases.
+  if (typeof title !== 'string') return title
+  const clean = title.replace(/(?:【已出?售】|\[已出?售\])\s*$/u, '')
+  return clean === title ? title : clean.trimEnd() || title
+}
+
 // Alias fields also contain distribution notes and TV/film usage, not titles.
 // Preserve the actual name even if it happens to contain one of these phrases.
 function titleMetadata(song) {
@@ -460,6 +475,7 @@ function titleMetadata(song) {
     (!LANGUAGE_LABEL.test(value.normalize('NFKC').trim()) &&
       !/(?:主题曲|主題曲|片头曲|片尾曲|插曲|OPテーマ|EDテーマ|主題歌|限定パッケージ|iTunes\s+Store|ボーナストラック|bonus\s+track|exclusive\s+release|概念[创創]作集.*作品)/iu.test(value) &&
       !/^(?:[男女](?:声|聲|生)版|伴奏(?:版)?|现场版|現場版|原唱版|翻唱版|inst\.?|instrumental|karaoke|live(?:\s+version)?|remaster(?:ed)?(?:\s+\d{4})?)$/iu.test(value.trim())))
+    .map(withoutSaleNote)
 }
 
 const scriptPatterns = ['Latin', 'Han', 'Hiragana', 'Katakana', 'Hangul', 'Cyrillic', 'Arabic']
@@ -501,16 +517,25 @@ export function titleVariants(value, { dashTranslations = true, slashTranslation
   return unique([full, ...(translations.length ? [base, ...translations] : []), ...dashTitles, ...slashTitles])
 }
 
-export function songTitles(song, { manual = true } = {}) {
+function scopedTitles(song) {
   const scoped = SCOPED_TITLES.get(String(song.id))
-  const reviewed = manual && scoped && normalize(song.name) === normalize(scoped.name) &&
+  return scoped && normalize(song.name) === normalize(scoped.name) &&
     metadataNames((song.ar || song.artists || [])[0]).some(name => artistKey(name) === artistKey(scoped.artist))
     ? scoped.titles : []
+}
+
+// An album name is a track search hint only if a separately verified title
+// for this source ID, song and primary artist agrees with it in full.
+function verifiedSingleTitle(song) {
+  return scopedTitles(song).find(title => metadataNames(song.al || song.album).includes(title)) ?? null
+}
+
+export function songTitles(song, { manual = true } = {}) {
   return unique([
     ...titleMetadata(song).flatMap(titleVariants),
     ...(manual ? catalogAliases(TITLE_ALIASES, song.name).flatMap(titleVariants) : []),
     ...(manual ? VERIFIED_TITLES.get(String(song.id)) || [] : []),
-    ...reviewed.flatMap(titleVariants),
+    ...(manual ? scopedTitles(song).flatMap(titleVariants) : []),
   ])
 }
 
@@ -691,7 +716,8 @@ function withoutCollaborator(value, artists = []) {
 }
 
 function titlePairs(song, candidate, options, transform) {
-  return songTitles(song, options).flatMap(left => titleVariants(candidate.name).map(right => {
+  const titles = titleVariants(withoutSaleNote(candidate.name))
+  return songTitles(song, options).flatMap(left => titles.map(right => {
     const a = withCredit(left), b = withCredit(right)
     const shared = a && b && rostersAgree(a.names.map(creditNames), b.names.map(creditNames))
     return [transform(shared ? a.base : withoutCollaborator(left, song.ar || song.artists)),
@@ -840,16 +866,18 @@ function searchTitle(value) {
   return stripPromotionLabel(value).replace(/(?:\s+|\s*[\[(])(?:feat(?:uring)?|ft)(?:\.\s*|\s+).+$/iu, '').trim()
 }
 
-// Query-only shortening: a game/movie theme annotation is not part of the
-// identifying title. Never strip arbitrary hyphenated titles or weaken scoring.
+// Join letter-spaced runs while preserving ordinary word boundaries.
+function collapseLettering(value) {
+  return value.replace(/\b(?:[a-z]\s+){3,}[a-z]\b/giu, part => part.replace(/\s/g, ''))
+    .replace(/(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])\s+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/gu, '')
+}
+
+// Query-only shortening. Retain the original title for version checks.
 function retrievalTitles(value) {
   const original = searchTitle(value)
-  // Retrieval-only cleanup. Do not erase these details from identity scoring.
-  const full = original.replace(/\s*[【\[(](?:已售|已出售|sold)[】\])]\s*$/iu, '')
+  const stripped = original.replace(/\s*[【\[(](?:已售|已出售|sold)[】\])]\s*$/iu, '')
     .replace(/\s*(?:[-–—]\s*|\()(?:(?:19|20)\d{2}\s+)?remaster(?:ed|ing)?(?:\s+(?:19|20)\d{2})?\)?\s*$/iu, '')
-    .replace(/\b(?:[a-z]\s+){3,}[a-z]\b/giu, part => part.replace(/\s/g, ''))
-    .replace(/(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])\s+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/gu, '')
-    .trim()
+  const full = collapseLettering(stripped).trim()
   const base = full.replace(/\s+[-–—]\s*.*(?:テーマ|theme\s+(?:of|from)|主題歌|主题曲|主題曲).*$/iu, '').trim()
   const medley = liveMedleyTitle(full)
   return [...new Set([...(medley?.tracks.length ? [medley.name] : []), full,
@@ -885,7 +913,7 @@ function interleave(groups) {
 }
 
 // Construct fallback permutations only when the preceding stage failed.
-function* planSearch(song) {
+function* planSearch(song, single = verifiedSingleTitle(song)) {
   function stage(name, raw) {
     const queries = [...new Set(raw)]
     const manual = name === 'manual-alias'
@@ -919,7 +947,8 @@ function* planSearch(song) {
   // A reviewed ID can be missing from a direct lookup. Search the verified
   // pair together without making either translated field a global alias.
   const target = reviewedRecording(song)?.target
-  const paired = target ? combined([target.name], target.artists.slice(0, 1)) : []
+  const paired = target ? combined([target.name], target.artists.slice(0, 1))
+    : single ? combined([single], artists.slice(0, 1)) : []
   yield stage('metadata', [...paired, ...withAliases(combined)])
   yield stage('title-only', titleOnly(titles))
   yield stage('free-text', withAliases(plain))
@@ -1033,10 +1062,16 @@ function playable(candidate) {
 
 // A high bigram score is not a license to drop new words from a title.
 // Keep repeated lyrics and explicit release labels, not arbitrary subtitles.
-function titleSimilarity(left, right) {
+function titleSimilarity(left, right, requireFullTitle) {
   const a = normalize(left), b = normalize(right)
   if (!a || !b) return 0
   if (a === b) return 1
+  // A short suffix such as "calling" can dominate the bigram score after
+  // stripping a sale note. Require every remaining word or letter.
+  if (requireFullTitle) {
+    const compact = text => collapseLettering(text).replace(/(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]) (?=[a-z])/gu, '')
+    return compact(a) === compact(b) ? 1 : 0
+  }
   const [short, long] = a.length < b.length ? [a, b] : [b, a]
   if (long.startsWith(short + ' ')) {
     const tail = long.slice(short.length + 1)
@@ -1048,7 +1083,9 @@ function titleSimilarity(left, right) {
 
 function evidence(song, candidate, options) {
   const targetTitles = titleVariants(withoutCollaborator(candidate.name, candidate.artists)).map(recordingTitle)
-  let title = Math.max(0, ...titlePairs(song, candidate, options, value => recordingTitle(withoutCampaignNote(value))).map(([left, right]) => titleSimilarity(left, right)))
+  const saleNote = withoutSaleNote(song.name) !== song.name || withoutSaleNote(candidate.name) !== candidate.name
+  let title = Math.max(0, ...titlePairs(song, candidate, options, value => recordingTitle(withoutCampaignNote(value)))
+    .map(([left, right]) => titleSimilarity(left, right, saleNote)))
   const artistOptions = options?.artistManual ? { ...options, manual: true } : options
   const neteaseArtists = searchableArtists(song, { ...artistOptions, identity: true })
   const spotifyArtists = (candidate.artists || []).map((artist) => artist.name)
@@ -1156,7 +1193,7 @@ function evidence(song, candidate, options) {
   const albumCorroborates = album >= 0.75 || (distinctive && (!songAlbum(song) || !candidate.album?.name))
   // Without a verified identity, a missing collaborator is contradictory
   // evidence even if the recording title, release and duration coincide.
-  const crossLanguage = !reviewedIds.length && !primaryHasAlias && crossScript && title >= 0.98 &&
+  const crossLanguage = !saleNote && !reviewedIds.length && !primaryHasAlias && crossScript && title >= 0.98 &&
     songArtists(song).length === spotifyArtists.length && difference <= 2500 && albumCorroborates
   // A release can omit a language label in its track title. Only use verified
   // metadata for a matching fingerprint, and preserve any explicit edition.
@@ -1373,11 +1410,16 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
   const fullEvidence = new WeakMap()
   // Artist and verified recording evidence are shared at all stages.
   const targetId = reviewedRecording(song)?.target.id
+  const single = verifiedSingleTitle(song)
+  const singleArtist = single && songArtists(song).length === 1 && artistKey(songArtists(song)[0])
   const originalTitles = songTitles(song, { manual: false })
   const metadataEvidence = songTitles(song).length !== originalTitles.length
     ? new WeakMap() : fullEvidence
   const evaluate = (candidate, manual = true) => {
     if (targetId && candidate.id === targetId) manual = true
+    if (singleArtist && candidate.name === single && candidate.album?.name === single &&
+      candidate.is_playable === true && candidate.artists?.length === 1 &&
+      singleArtist === artistKey(candidate.artists[0].name)) manual = true
     const scores = manual ? fullEvidence : metadataEvidence
     if (!scores.has(candidate)) scores.set(candidate, evidence(song, candidate, { manual, artistManual: true }))
     return scores.get(candidate)
@@ -1519,7 +1561,7 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
     // normal bounded retrieval; never let a public pointer bypass validation.
   }
   const stages = []
-  for (const stage of planSearch(song)) {
+  for (const stage of planSearch(song, single)) {
     stages.push(stage)
     // A track may be beyond the first ten album-filtered search results. Read
     // a bounded album listing before more query permutations, without treating

@@ -1,0 +1,69 @@
+[
+  {
+    "source": {"id":438580719,"name":"Last Dance","ar":[{"name":"きのこ帝国"}],"al":{"name":"愛のゆくえ","tns":["愛のゆくえ"]},"dt":279127,"tns":["Last Dance"]},
+    "query": "track:\"Last Dance\" artist:\"Kinokoteikoku\"",
+    "expectedId": "5DTwZPWXnhqS7WQSKpoyA1",
+    "candidates": [
+      {"id":"5DTwZPWXnhqS7WQSKpoyA1","name":"LAST DANCE","artists":[{"id":"61H9d7hbIfFNxJJQmIL9AJ","name":"Kinokoteikoku"}],"album":{"name":"愛のゆくえ"},"duration_ms":275320,"is_playable":true}
+    ]
+  },
+  {
+    "source": {"id":27809035,"name":"cider cider","ar":[{"name":"ミツメ"}],"al":{"name":"eye"},"dt":232280},
+    "query": "track:\"cider cider\" artist:\"mitsume\"",
+    "expectedId": "0NXfbjd83biF4StqvYU16h",
+    "candidates": [
+      {"id":"0NXfbjd83biF4StqvYU16h","name":"cider cider","artists":[{"id":"59tUUyuaTFMty5kJE9Ojrq","name":"mitsume"}],"album":{"name":"eye"},"duration_ms":232280,"is_playable":true},
+      {"id":"7tTZH1paPkvTMD3W0ENmD4","name":"cider cider - 2022","artists":[{"id":"59tUUyuaTFMty5kJE9Ojrq","name":"mitsume"}],"album":{"name":"mitsume Live \"Recording\""},"duration_ms":267256,"is_playable":true}
+    ]
+  },
+  {
+    "source": {"id":410654341,"name":"マスカット","ar":[{"name":"平原綾香"}],"al":{"name":"LOVE"},"dt":360813,"tns":["麝香葡萄"]},
+    "query": "track:\"マスカット\" artist:\"Ayaka Hirahara\"",
+    "expectedId": "5h86u840eqoaKZPgEapLW0",
+    "candidates": [
+      {"id":"5h86u840eqoaKZPgEapLW0","name":"マスカット","artists":[{"id":"0AzJGufY9eXWy5wHZWQ71H","name":"Ayaka Hirahara"}],"album":{"name":"LOVE"},"duration_ms":358320,"is_playable":true},
+      {"id":"33kC3w7qjQgIhY4nej7LF4","name":"マスカット - Live Tour 2018 Ver.","artists":[{"id":"0AzJGufY9eXWy5wHZWQ71H","name":"Ayaka Hirahara"}],"album":{"name":"Save Your Life ～AYAKA HIRAHARA All Time Live Best～"},"duration_ms":347213,"is_playable":true}
+    ]
+  },
+  {
+    "source": {"id":1818015417,"name":"夏夜のマジック","ar":[{"name":"土岐麻子"}],"al":{"name":"HOME TOWN ～Cover Songs～"},"dt":304266,"tns":["夏夜魔法"]},
+    "query": "track:\"夏夜のマジック\" artist:\"Asako Toki\"",
+    "expectedId": "4H15DPcx96pHtUdICF8Chc",
+    "candidates": [
+      {"id":"4J0L8g0wSZl8CqroMDCXt7","name":"夏夜のマジック","artists":[{"id":"4VIGlACQnSacU0b1HTLA7y","name":"Asako Toki"},{"id":"43NKdJzrtzg9rAzmbIUdW8","name":"Shin Sakiura"}],"album":{"name":"Peppermint Time ～20th Anniversary Best～"},"duration_ms":303933,"is_playable":true},
+      {"id":"4H15DPcx96pHtUdICF8Chc","name":"夏夜のマジック","artists":[{"id":"4VIGlACQnSacU0b1HTLA7y","name":"Asako Toki"}],"album":{"name":"HOME TOWN ～Cover Songs～"},"duration_ms":304266,"is_playable":true}
+    ]
+  },
+  {
+    "source": {"id":636946,"name":"夢をあきらめないで","ar":[{"name":"岡村孝子"}],"al":{"name":"liberte"},"dt":283051,"tns":["请不要放弃梦想"]},
+    "query": "track:\"夢をあきらめないで\" artist:\"Takako Okamura\"",
+    "expectedId": "2q4gqyjgCY3t5VmrXKH6nl",
+    "candidates": [
+      {"id":"2q4gqyjgCY3t5VmrXKH6nl","name":"夢をあきらめないで","artists":[{"id":"6Ypo8CjIQm2QasVKUVXuHg","name":"Takako Okamura"}],"album":{"name":"liberte"},"duration_ms":281333,"is_playable":true},
+      {"id":"0PuytchehfQimJcbD1El20","name":"夢をあきらめないで","artists":[{"id":"2XzNTkfc9Jt7H0OPt0HX36","name":"岡村孝子"},{"id":"10XCUArjmoCp2AkPz5TG0o","name":"小原孝"}],"album":{"name":"弾き語りフォーユーPresents～ランチでピアノ3"},"duration_ms":207973,"is_playable":true},
+      {"id":"6CkXrswblrdsBEDXHeqZJw","name":"夢をあきらめないで","artists":[{"id":"6Ypo8CjIQm2QasVKUVXuHg","name":"Takako Okamura"}],"album":{"name":"T's BEST season 1"},"duration_ms":282986,"is_playable":true},
+      {"id":"6usvBVZ9QNkf10fvZhvs3l","name":"夢をあきらめないで (オリジナル･カラオケ）","artists":[{"id":"6Ypo8CjIQm2QasVKUVXuHg","name":"Takako Okamura"}],"album":{"name":"夢をあきらめないで"},"duration_ms":283800,"is_playable":true},
+      {"id":"0bl5A1sMkSIcGG5XnANIlg","name":"夢をあきらめないで","artists":[{"id":"6Ypo8CjIQm2QasVKUVXuHg","name":"Takako Okamura"}],"album":{"name":"夢をあきらめないで"},"duration_ms":284093,"is_playable":true}
+    ]
+  },
+  {
+    "source": {"id":571284,"name":"もしかして","ar":[{"name":"福原美穂"}],"al":{"name":"未来-ミライ-/もしかして"},"dt":261828,"tns":["如果"]},
+    "query": "track:\"もしかして\" artist:\"Miho Fukuhara\"",
+    "expectedId": "0fypA4nsMBmvGX7djxcn9g",
+    "candidates": [
+      {"id":"6Nc2ArE4csGUp0DQUaKdoL","name":"もしかして","artists":[{"id":"7CM9T52YxOcACiOK2sqHqe","name":"Miho Fukuhara"}],"album":{"name":"Music is My Life"},"duration_ms":261773,"is_playable":true},
+      {"id":"0fypA4nsMBmvGX7djxcn9g","name":"もしかして","artists":[{"id":"7CM9T52YxOcACiOK2sqHqe","name":"Miho Fukuhara"}],"album":{"name":"未来-ミライ-/もしかして"},"duration_ms":263266,"is_playable":true}
+    ]
+  },
+  {
+    "source": {"id":1442021148,"name":"東京フラッシュ","ar":[{"name":"Vaundy"}],"al":{"name":"Tokyo Flash"},"dt":258857,"tns":["东京闪景"]},
+    "query": "track:\"Tokyo Flash\" artist:\"Vaundy\"",
+    "expectedId": "6Dwv4HI2oLXiyqDDiV8MKT",
+    "candidates": [
+      {"id":"1Sem1dIkjX7tA8Nf5hEy8R","name":"Tokyo Flash","artists":[{"id":"2IUl3m1H1EQ7QfNbNWvgru","name":"Vaundy"}],"album":{"name":"strobo"},"duration_ms":258857,"is_playable":true},
+      {"id":"6Dwv4HI2oLXiyqDDiV8MKT","name":"Tokyo Flash","artists":[{"id":"2IUl3m1H1EQ7QfNbNWvgru","name":"Vaundy"}],"album":{"name":"Tokyo Flash"},"duration_ms":258857,"is_playable":true},
+      {"id":"093Fvy3QQSbnuAXIeP6qYU","name":"Tokyo Flash - DOME TOUR 2026 ”SILENCE”","artists":[{"id":"2IUl3m1H1EQ7QfNbNWvgru","name":"Vaundy"}],"album":{"name":"Vaundy DOME TOUR 2026 \"SILENCE\" LIVE SELECTION from TOKYO DOME"},"duration_ms":266533,"is_playable":true},
+      {"id":"4RIYONzkHMhYjnhv01z3rd","name":"Tokyo Flash - TEMPLIME Remix","artists":[{"id":"2IUl3m1H1EQ7QfNbNWvgru","name":"Vaundy"},{"id":"55ci5kA4LZrGVdJRbIe6E6","name":"TEMPLIME"}],"album":{"name":"Tokyo Flash - TEMPLIME Remix"},"duration_ms":258950,"is_playable":true}
+    ]
+  }
+]
