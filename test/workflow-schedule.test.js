@@ -11,3 +11,13 @@ test('whole-hour morning checks and quarter-hour recovery use the same schedule 
   assert.match(text, /run: node src\/cloud-run\.js --preflight/)
   assert.equal([...text.matchAll(/if: steps\.preflight\.outputs\.proceed != 'false'/g)].length, 3)
 })
+
+test('date-bound review dispatch checks eligibility before installation and again in the runtime', async () => {
+  const text = await readFile(new URL('../.github/workflows/daily-sync.yml', import.meta.url), 'utf8')
+  assert.match(text, /review_date:\n[^\n]+\n +type: string\n +default: ''/)
+  assert.match(text, /if: github.event_name == 'schedule' \|\| inputs.review_date != ''/)
+  assert.equal(text.split('REVIEW_DATE: ${{ inputs.review_date }}').length - 1, 2)
+  const runtime = await readFile(new URL('../src/cloud-run.js', import.meta.url), 'utf8')
+  assert.match(runtime, /reviewDate: process.env.REVIEW_DATE/)
+  assert.match(runtime, /options.reviewDate \? \{ minIntervalMs: 8000 \}/)
+})

@@ -79,10 +79,12 @@ export class SyncService {
     return this.#running
   }
 
-  async #run({ scheduled = false, requireExistingPlaylist = false, retryUnmatched = false, retrySourceIds = [] } = {}) {
+  async #run({ scheduled = false, requireExistingPlaylist = false, retryUnmatched = false, retrySourceIds = [],
+    previousIds, reviewDate } = {}) {
     const { sync } = this.store.state
     const settings = { ...this.store.state.settings }
     const date = dateInTimezone(settings.timezone)
+    if (reviewDate && reviewDate !== date) return { skipped: true, reason: 'invalid-review-request' }
     const ownerOf = state => state.spotify.profile?.id ?? state.sync.ownerId
     const owner = ownerOf(this.store.state)
     const initialDestination = sync.playlistId
@@ -116,6 +118,15 @@ export class SyncService {
       const songs = await this.getRecommendations(settings.neteaseCookie)
       if (!Array.isArray(songs) || !songs.length || songs.some(song => typeof song?.name !== 'string' || !song.name.trim())) {
         throw new Error('Invalid or empty NetEase recommendations')
+      }
+      // Reuse this exact response for matching. Do not replace an in-progress
+      // checkpoint, spend Spotify budget or mark the day done on a stale batch.
+      if (previousIds) {
+        this.progress('source-check', { sourceCount: songs.length })
+        if (!songs.every(song => /^[1-9]\d*$/.test(song.id))) throw new Error('Invalid NetEase recommendation IDs')
+        if (songs.every(song => previousIds.has(String(song.id)))) {
+          return { skipped: true, reason: 'source-unchanged', date, sourceCount: songs.length }
+        }
       }
       const sources = songs.map(sourceSongView)
       this.progress('checkpoint-load', { sourceCount: songs.length })
@@ -242,8 +253,7 @@ export class SyncService {
       const alternateVersionCount = matches.filter(match => match.alternateVersion).length
       this.progress('playlist-metadata')
       await this.spotify.updatePlaylist(playlistId, {
-        name: resolvePlaylistName(settings.playlistName),
-        public: settings.playlistPublic,
+        ...(!reviewDate && { name: resolvePlaylistName(settings.playlistName), public: settings.playlistPublic }),
         description: `NetEase daily recommendations for ${date}. Matched ${matches.length} of ${songs.length} tracks.${alternateVersionCount ? ` Includes ${alternateVersionCount} alternate versions by the same artists.` : ''}`,
       })
 

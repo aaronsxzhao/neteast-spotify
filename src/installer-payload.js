@@ -20,7 +20,8 @@ export async function buildInfo(root) {
 }
 
 export async function cloudEntries(root, { build, followReleases = false } = {}) {
-  const tests = (await readdir(path.join(root, 'test'))).filter(name => name.endsWith('.test.js') && !name.startsWith('installer'))
+  const tests = (await readdir(path.join(root, 'test'))).filter(name => name.endsWith('.test.js') &&
+    !name.startsWith('installer') && name !== 'review-catchup.test.js')
   const fixtures = (await readdir(path.join(root, 'test', 'fixtures'), { withFileTypes: true }))
     .filter(file => file.isFile() && /^[\w-]+\.json$/.test(file.name))
   const files = ['package.json', 'pnpm-lock.yaml', '.github/workflows/daily-sync.yml', 'scripts/prepare-cloud-runtime.js',

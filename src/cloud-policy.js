@@ -1,12 +1,27 @@
 import { dateInTimezone, hourInTimezone } from './config.js'
 import { classifySyncError } from './sync-errors.js'
 
-// GitHub can deliver a morning schedule after midnight. Use the actual local
-// start time for both the morning jobs and their frequent catch-up checks.
+// Reports separate matches and misses. Reordering either list cannot prove
+// a refresh. Require every NetEase ID from the same playlist's last success.
+function previousBatch(status, today) {
+  const report = status.lastSuccessfulRun
+  if (!report?.ok || !report.date || report.date >= today || report.date !== status.lastSyncedDate ||
+    !status.playlistId || report.playlistId !== status.playlistId ||
+    !Array.isArray(report.matches) || !Array.isArray(report.unmatched)) return
+  const ids = [...report.matches.map(m => m?.source?.id), ...report.unmatched.map(s => s?.id)]
+  if (!ids.length || ids.length !== report.sourceCount || !ids.every(id => /^[1-9]\d*$/.test(id))) return
+  return new Set(ids.map(String))
+}
+
 export function cloudGate({ spotify, settings, sync: status }, {
   force = false, scheduledTrigger = false, recoveryOnly = false, applyBudgetMigration = false,
+  reviewDate, retryUnmatched = false,
 } = {}, now = new Date()) {
   const skip = details => ({ skipped: true, ...details })
+  const today = dateInTimezone(settings.timezone, now)
+  if (reviewDate && (reviewDate !== today || force || retryUnmatched)) {
+    return skip({ reason: 'invalid-review-request' })
+  }
   const retryAt = Number(spotify.retryAfterUntil || 0)
   if (retryAt > now.getTime()) {
     return skip({ reason: 'provider-cooldown', retryAt: new Date(retryAt).toISOString() })
@@ -18,13 +33,20 @@ export function cloudGate({ spotify, settings, sync: status }, {
     return skip({ reason: spotify.pauseReason || 'local-backoff', retryAt: new Date(localRetryAt).toISOString() })
   }
   const recoveryPending = (Number.isFinite(retryAt) && retryAt > 0) || (Number.isFinite(localRetryAt) && localRetryAt > 0)
-  if (!force && !recoveryPending && status.lastSyncedDate === dateInTimezone(settings.timezone, now)) {
+  if (!force && (!recoveryPending || reviewDate) && (status.lastSyncedDate === today ||
+    (status.lastSuccessfulRun?.ok && status.lastSuccessfulRun.date === today))) {
     return skip({ reason: 'already-synced' })
   }
-  if ((scheduledTrigger || recoveryOnly) && !force && !recoveryPending && hourInTimezone(settings.timezone, now) < 7) {
-    return skip({ reason: 'before-daily-window' })
+  const previousIds = !force && (scheduledTrigger || recoveryOnly || reviewDate) && previousBatch(status, today)
+  if ((scheduledTrigger || recoveryOnly) && !force && !recoveryPending) {
+    const hour = hourInTimezone(settings.timezone, now)
+    // A multi-day gap would make yesterday's stale batch look new at 06:00.
+    const yesterday = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10)
+    if (hour < 6 || (hour < 7 && (!previousIds || status.lastSyncedDate !== yesterday))) {
+      return skip({ reason: 'before-daily-window' })
+    }
   }
-  return { recoveryPending }
+  return { recoveryPending, previousIds }
 }
 
 export async function runCloudSync(sync, options = {}, now = new Date()) {
@@ -45,7 +67,12 @@ export async function runCloudSync(sync, options = {}, now = new Date()) {
   // Its pending cooldown still needs one recovery, cleared only on success.
   try {
     decision({ result: 'sync-starting', force, recoveryOnly, recoveryPending, retryUnmatched })
-    return await sync.run({ scheduled: !force && !recoveryPending, requireExistingPlaylist: true, rejectEmptyMatches: true, ...(retryUnmatched ? { retryUnmatched: true, retrySourceIds } : {}) })
+    return await sync.run({
+      scheduled: !force && !recoveryPending, requireExistingPlaylist: true, rejectEmptyMatches: true,
+      ...(gate.previousIds ? { previousIds: gate.previousIds } : {}),
+      ...(options.reviewDate ? { reviewDate: options.reviewDate } : {}),
+      ...(retryUnmatched ? { retryUnmatched: true, retrySourceIds } : {}),
+    })
   } catch (error) {
     // GitHub persistence failures are not music-provider failures. Do not write
     // again to uncertain state or impose exponential Spotify backoff for a 409.
@@ -74,7 +101,9 @@ export function cloudRunSummary(run) {
   if (run.paused) return `Sync paused (${run.reason}) until ${run.retryAt}; ${run.completedSongs} songs processed, saved progress retained. This is not a completed sync. Scheduled recovery checks every 15 minutes will resume eligible work.`
   if (!run.skipped) return `Synced ${run.matchedCount} of ${run.sourceCount} tracks for ${run.date}.${run.alternateVersionCount ? ` Includes ${run.alternateVersionCount} alternate versions by the same artists.` : ''}`
   if (run.reason === 'provider-cooldown') return `Waiting for provider cooldown until ${run.retryAt}; no music-provider requests made. Scheduled recovery checks every 15 minutes will retry after expiry.`
-  if (run.reason === 'before-daily-window') return 'Before 07:00 local time; no pending cooldown recovery. Daily catch-up will be checked after 07:00; no music-provider requests made.'
+  if (run.reason === 'before-daily-window') return 'Before 07:00 local time, checks start at 06:00 only with a complete prior-day report. No music-provider requests made.'
+  if (run.reason === 'source-unchanged') return 'NetEase returned no new source IDs. Kept the playlist and checkpoint intact. No Spotify requests made. A later check can retry.'
+  if (run.reason === 'invalid-review-request') return 'Skipped a stale or incompatible date-bound review request. No music-provider requests made.'
   if (run.retryAt) return `Local safety pause (${run.reason}) until ${run.retryAt}; no music-provider requests made. Saved progress will resume on a later run.`
   return 'Already synced today; no playlist changes.'
 }

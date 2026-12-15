@@ -3,6 +3,10 @@ name: Daily Spotify Sync
 on:
   workflow_dispatch:
     inputs:
+      review_date:
+        description: Optional local YYYY-MM-DD for a non-forced evening catch-up
+        type: string
+        default: ''
       force:
         description: Sync again even if today already succeeded
         type: boolean
@@ -18,7 +22,7 @@ on:
   schedule:
     # UTC 23:00 (previous date), 00:00/01:00/02:00 = Beijing 07:00/08:00/09:00/10:00.
     - cron: '0 0,1,2,23 * * *'
-    # Check every 15 minutes, off the busy hour, after 07:00 Beijing.
+    # Check at 06:xx with a prior-day baseline, otherwise from 07:00 Beijing.
     # Also recover expired cooldowns; never bypass an active provider cooldown.
     - cron: '5,20,35,50 * * * *'
 
@@ -61,8 +65,11 @@ jobs:
           node-version: '22'
       - name: Check whether scheduled sync is due
         id: preflight
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || inputs.review_date != ''
         env:
+          REVIEW_DATE: ${{ inputs.review_date }}
+          FORCE_SYNC: ${{ inputs.force || false }}
+          RETRY_UNMATCHED: ${{ inputs.retry_unmatched || false }}
           DAILY_RELAY_CONFIG: ${{ secrets.DAILY_RELAY_CONFIG }}
           DAILY_RELAY_STATE_KEY: ${{ secrets.DAILY_RELAY_STATE_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -81,6 +88,7 @@ jobs:
         if: steps.preflight.outputs.proceed != 'false'
         working-directory: ${{ steps.tests.outputs.directory }}
         env:
+          REVIEW_DATE: ${{ inputs.review_date }}
           DAILY_RELAY_CONFIG: ${{ secrets.DAILY_RELAY_CONFIG }}
           DAILY_RELAY_STATE_KEY: ${{ secrets.DAILY_RELAY_STATE_KEY }}
           GITHUB_TOKEN: ${{ github.token }}

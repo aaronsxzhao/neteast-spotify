@@ -36,6 +36,7 @@ async function main() {
   const store = new CloudStore(config, process.env.DAILY_RELAY_STATE_KEY, remote)
   const options = {
     force: process.env.FORCE_SYNC === 'true',
+    reviewDate: process.env.REVIEW_DATE,
     scheduledTrigger: process.env.GITHUB_EVENT_NAME === 'schedule',
     recoveryOnly: process.env.RECOVERY_ONLY === 'true',
     retryUnmatched: process.env.RETRY_UNMATCHED === 'true',
@@ -68,7 +69,7 @@ async function main() {
       mask(result.refresh_token)
     }
     return response
-  })
+  }, options.reviewDate ? { minIntervalMs: 8000 } : {})
   const build = await readFile(new URL('../daily-relay-build.json', import.meta.url), 'utf8')
     .then(JSON.parse).catch(error => { if (error.code === 'ENOENT') return {}; throw error })
   const runtime = { version: build.version, sourceCommit: build.sourceCommit || process.env.GITHUB_SHA }
