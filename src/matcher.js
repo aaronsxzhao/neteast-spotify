@@ -597,6 +597,26 @@ function exactRelease(song, candidate) {
   return Boolean(target && songAlbumNames(song).some(name => normalize(name) === target))
 }
 
+// Only the differing character may be converted. Folding entire names globally
+// would merge unrelated credits and also affect the alternate-version pass.
+let toShinjitai, toKyujitai
+function corroboratedJapaneseGlyph(song, candidate, left, right) {
+  if (left === right || candidate.is_playable !== true || candidate.restrictions?.reason ||
+    !/^\p{Script=Han}{3,8}$/u.test(left) || !/^\p{Script=Han}{3,8}$/u.test(right)) return false
+  const literal = name => String(name || '').normalize('NFKC').trim()
+  if (!/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(song.name) ||
+    literal(song.name) !== literal(candidate.name) || !literal(songAlbum(song)) ||
+    literal(songAlbum(song)) !== literal(candidate.album?.name)) return false
+  const a = [...left], b = [...right]
+  if (a.length !== b.length) return false
+  const i = a.findIndex((char, index) => char !== b[index])
+  if (i < 0 || a.slice(i + 1).join('') !== b.slice(i + 1).join('')) return false
+  toShinjitai ??= OpenCC.Converter({ from: 't', to: 'jp' })
+  toKyujitai ??= OpenCC.Converter({ from: 'jp', to: 't' })
+  const reversible = (old, modern) => toShinjitai(old) === modern && toKyujitai(modern) === old
+  return reversible(a[i], b[i]) || reversible(b[i], a[i])
+}
+
 function corroboratedSoundtrackVocalist(song, candidate, sourceNames, manual) {
   const source = featuredCredit(song.name)
   const target = featuredCredit(candidate.name)
@@ -632,6 +652,8 @@ function corroboratedCredit(song, candidate, { title, album, difference, manual 
   const source = (song.ar || song.artists || []).map(artist => metadataNames(artist)
     .flatMap(name => [name, ...(manual ? catalogAliases(ARTIST_ALIASES, name) : [])]).flatMap(artistIdentityNames).map(artistKey))
   const targets = (candidate.artists || []).map(artist => artist.name)
+  if (difference <= 250 && sourceCredits.length === 1 && targets.length === 1 &&
+    corroboratedJapaneseGlyph(song, candidate, sourceCredits[0], targets[0])) return 'corroborated-japanese-glyph'
   if (difference <= 250 && source.length === 1 && targets.length > 1 &&
     corroboratedSoundtrackVocalist(song, candidate, source[0], manual)) return 'corroborated-soundtrack-vocalist'
   const cast = voiceRoster(targets)
@@ -1224,6 +1246,13 @@ function evidence(song, candidate, options) {
   const creditConflict = tributeConflict || castConflict || (!completeRoster && !identityEvidence && primaryAgrees && guestNames.length > 0 && targetGuests.length > 0 &&
     guestNames.every(left => targetGuests.every(right => !differentScripts(left, right) && similarity(left, right) < 0.85)))
   const durationCompatible = !sourceDuration || !targetDuration || difference <= 18000
+  // Composer-first catalog listings can put the actual performer second.
+  // A bare title and first credit alone do not establish a solo performance
+  // when the release, duration and roster all disagree.
+  const unconfirmedPerformer = !durationCompatible && primaryMatch && !identityEvidence &&
+    sourceCredits.length === 1 && targetGuests.length > 0 && !completeRoster &&
+    album < 0.75 && songAlbum(song) && candidate.album?.name &&
+    [song.name, candidate.name].every(name => compositionTitle(name) === String(name).normalize('NFKC').trim())
   const weighted = title * 0.56 + artist * 0.28 + duration * 0.12 + album * 0.04
   const score = Number(Math.max(weighted, crossLanguage ? 0.82 + album * 0.1 : 0).toFixed(4))
   const rejectionReasons = [
@@ -1231,6 +1260,7 @@ function evidence(song, candidate, options) {
     ...(versionMismatch ? ['recording-version'] : []),
     ...(creditConflict ? [tributeConflict ? 'artist-identity' : 'guest-credits'] : []),
     ...(guestOnly ? ['guest-only-identity'] : []),
+    ...(unconfirmedPerformer ? ['unconfirmed-performer'] : []),
     ...(!durationCompatible ? ['duration'] : []),
     ...(partConflict || title < 0.78 ? ['title'] : []),
     ...(!tributeConflict && !primaryMatch && !completeRoster && !crossLanguage ? ['artist-identity'] : []),
@@ -1383,7 +1413,7 @@ function rankAlternates(song, candidates, manual, artistManual, evaluate) {
       .some(([left, right]) => normalize(left) && normalize(left) === normalize(right)))
     .map(candidate => ({ candidate, ...evaluate(candidate) }))
     .filter(match => !match.castConflict && !match.medleyConflict && !match.partConflict &&
-      !match.rejectionReasons.includes('artist-identity'))
+      !match.rejectionReasons.includes('artist-identity') && !match.rejectionReasons.includes('unconfirmed-performer'))
     .sort((a, b) => Number(a.versionMismatch) - Number(b.versionMismatch) ||
       a.difference - b.difference || b.albumSimilarity - a.albumSimilarity ||
       String(a.candidate.id).localeCompare(String(b.candidate.id)))
@@ -1655,7 +1685,9 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
   // or a claim of catalog absence. Pure retrieval misses retain recovery.
   identityReviewRequired = [...candidates.values()].some(candidate => {
     const item = evaluate(candidate)
-    return playable(candidate) && item.title >= 0.98 && item.difference <= 2500 &&
+    if (!playable(candidate) || item.title < 0.98) return false
+    if (item.rejectionReasons.includes('unconfirmed-performer')) return true
+    return item.difference <= 2500 &&
       item.rejectionReasons.some(reason => ['artist-identity', 'guest-only-identity'].includes(reason))
   })
   if (identityReviewRequired) {
