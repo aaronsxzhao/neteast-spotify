@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { decryptState } from '../src/cloud-state.js'
-import { cloudGate } from '../src/cloud-policy.js'
-import { dateInTimezone, hourInTimezone } from '../src/config.js'
+import { cloudGate, inMorningWindow } from '../src/cloud-policy.js'
+import { dateInTimezone } from '../src/config.js'
 
 const repository = 'aaronsxzhao/neteast-spotify'
 const workflow = 'repos/' + repository + '/actions/workflows/daily-sync.yml'
@@ -24,7 +24,7 @@ function api(path, body) {
 export function reviewCatchup({ date, owner, playlist, dispatch = false },
   { request = api, directory = '.data', now = () => new Date() } = {}) {
   const clock = now()
-  if (date !== dateInTimezone(timezone, clock) || hourInTimezone(timezone, clock) < 18) {
+  if (date !== dateInTimezone(timezone, clock) || !inMorningWindow(timezone, clock)) {
     return { reason: 'outside-review-window' }
   }
   if (!owner || !playlist || request('user').login !== repository.split('/')[0]) throw Error('Wrong identity')

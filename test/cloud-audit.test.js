@@ -111,7 +111,7 @@ test('workflow entry and always-run exit scripts work without a checkout and sho
   assert.equal(scripts.length, 2)
   const dir = mkdtempSync(join(tmpdir(), 'relay-audit-test-'))
   try {
-    for (const cron of ['0 0,1,2,23 * * *', '5,20,35,50 * * * *', '']) {
+    for (const cron of ['3,18,33,48 0-3,22-23 * * *', '']) {
       const env = { PATH: process.env.PATH, GITHUB_STEP_SUMMARY: join(dir, 'summary'),
         TRIGGER_SCHEDULE: cron, GITHUB_EVENT_NAME: cron ? 'schedule' : 'workflow_dispatch',
         GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '1', GITHUB_REF: 'refs/heads/main', GITHUB_SHA: 'test',

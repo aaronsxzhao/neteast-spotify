@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       review_date:
-        description: Optional local YYYY-MM-DD for a non-forced evening catch-up
+        description: Optional local YYYY-MM-DD for a non-forced morning catch-up
         type: string
         default: ''
       force:
@@ -20,11 +20,8 @@ on:
         type: string
         default: ''
   schedule:
-    # UTC 23:00 (previous date), 00:00/01:00/02:00 = Beijing 07:00/08:00/09:00/10:00.
-    - cron: '0 0,1,2,23 * * *'
-    # Check at 06:xx with a prior-day baseline, otherwise from 07:00 Beijing.
-    # Also recover expired cooldowns; never bypass an active provider cooldown.
-    - cron: '5,20,35,50 * * * *'
+    # UTC. Beijing 06:03–11:48. Recheck actual local time on the runner.
+    - cron: '3,18,33,48 0-3,22-23 * * *'
 
 permissions:
   contents: write
@@ -73,7 +70,6 @@ jobs:
           DAILY_RELAY_CONFIG: ${{ secrets.DAILY_RELAY_CONFIG }}
           DAILY_RELAY_STATE_KEY: ${{ secrets.DAILY_RELAY_STATE_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
-          RECOVERY_ONLY: ${{ github.event.schedule == '5,20,35,50 * * * *' }}
         run: node src/cloud-run.js --preflight
       - name: Install dependencies
         id: install
@@ -95,7 +91,6 @@ jobs:
           FORCE_SYNC: ${{ inputs.force || false }}
           RETRY_UNMATCHED: ${{ inputs.retry_unmatched || false }}
           RETRY_SOURCE_IDS: ${{ inputs.retry_source_ids || '' }}
-          RECOVERY_ONLY: ${{ github.event_name == 'schedule' && github.event.schedule == '5,20,35,50 * * * *' }}
         run: node src/cloud-run.js
       - name: Record workflow outcome
         if: ${{ always() }}

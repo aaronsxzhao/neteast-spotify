@@ -21,12 +21,12 @@ function fixture() {
 
 test('morning, hourly and forced runs make no provider calls during saved cooldown', async () => {
   const f = fixture()
-  const now = new Date('2026-09-09T06:00:00Z')
-  f.store.state.spotify.retryAfterUntil = Date.parse('2026-09-09T09:28:55Z')
+  const now = new Date('2026-09-09T01:00:00Z')
+  f.store.state.spotify.retryAfterUntil = Date.parse('2026-09-09T01:28:55Z')
   for (const options of [{}, { recoveryOnly: true }, { force: true }]) {
     const run = await runCloudSync(f.sync, options, now)
     assert.equal(run.reason, 'provider-cooldown')
-    assert.match(cloudRunSummary(run), /2026-09-09T09:28:55.000Z/)
+    assert.match(cloudRunSummary(run), /2026-09-09T01:28:55.000Z/)
   }
   assert.deepEqual(f.calls, [])
 })
@@ -39,7 +39,8 @@ test('hourly check with no pending cooldown does not sync early, even on a new d
   assert.deepEqual(f.calls, [])
 })
 
-test('expired cooldown recovers once and persists clearance across fresh runners', async () => {
+test('expired cooldown recovers once and persists clearance across fresh runners', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-16T08:10:00+08:00') })
   const f = fixture()
   await f.store.load()
   await f.store.update(state => { state.spotify.retryAfterUntil = Date.now() - 1000 })
@@ -57,7 +58,7 @@ test('expired cooldown recovers once and persists clearance across fresh runners
 })
 
 test('pending recovery still runs after an earlier same-day success, including at exact expiry', async () => {
-  const now = new Date('2026-09-09T09:28:55Z')
+  const now = new Date('2026-09-09T01:28:55Z')
   const calls = []
   const sync = { store: { state: { settings: { timezone: 'Asia/Shanghai' }, spotify: { retryAfterUntil: now.getTime() }, sync: { lastSyncedDate: '2026-09-09' } } },
     async run(options) { calls.push(options); return { ok: true } } }
@@ -65,7 +66,8 @@ test('pending recovery still runs after an earlier same-day success, including a
   assert.deepEqual(calls, [{ scheduled: false, requireExistingPlaylist: true, rejectEmptyMatches: true }])
 })
 
-test('failed recovery retains pending state for the next check', async () => {
+test('failed recovery retains pending state for the next check', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-16T09:00:00+08:00') })
   const f = fixture()
   await f.store.load()
   const deadline = Date.now() - 1000
@@ -110,7 +112,7 @@ test('expected safety pause has an explicit pending result, not success or gener
 })
 
 test('quarter-hour catch-up runs at 07:00 and later, including the previous UTC date', async () => {
-  for (const time of ['2026-09-09T23:00:00Z', '2026-09-09T23:05:00Z', '2026-09-10T00:00:00Z', '2026-09-10T03:35:00Z', '2026-09-10T15:35:00Z']) {
+  for (const time of ['2026-09-09T23:00:00Z', '2026-09-09T23:05:00Z', '2026-09-10T00:00:00Z', '2026-09-10T03:35:00Z', '2026-09-10T03:59:59Z']) {
     const f = policyFixture()
     assert.equal((await runCloudSync(f.sync, { recoveryOnly: true }, new Date(time))).matchedCount, 1)
     assert.deepEqual(f.calls, [{ scheduled: true, requireExistingPlaylist: true, rejectEmptyMatches: true }])
@@ -143,7 +145,7 @@ test('ordinary failed catch-up without cooldown remains eligible for next hourly
   f.sync.run = async () => { throw new Error('temporary failure') }
   await assert.rejects(runCloudSync(f.sync, { recoveryOnly: true }, new Date('2026-09-10T03:35:00Z')), /temporary/)
   f.sync.run = async () => { f.calls.push('retry'); return { matchedCount: 1 } }
-  await runCloudSync(f.sync, { recoveryOnly: true }, new Date('2026-09-10T04:35:00Z'))
+  await runCloudSync(f.sync, { recoveryOnly: true }, new Date('2026-09-10T03:50:00Z'))
   assert.deepEqual(f.calls, ['retry'])
 })
 
@@ -155,13 +157,13 @@ test('catch-up uses configured timezone and does not sync at local midnight', as
   assert.equal(f.calls.length, 1)
 })
 
-test('expired cooldown may still recover before morning, while manual sync remains available', async () => {
+test('expired cooldown cannot start an overnight run, while manual sync remains available', async () => {
   const now = new Date('2026-09-10T00:35:00+08:00')
   for (const options of [{ scheduledTrigger: true }, { recoveryOnly: true }]) {
     const f = policyFixture()
     f.state.spotify.retryAfterUntil = now.getTime()
-    await runCloudSync(f.sync, options, now)
-    assert.equal(f.calls[0].scheduled, false)
+    assert.equal((await runCloudSync(f.sync, options, now)).reason, 'before-daily-window')
+    assert.deepEqual(f.calls, [])
   }
   const manual = policyFixture()
   await runCloudSync(manual.sync, {}, now)
@@ -233,8 +235,8 @@ test('source verification fails closed on malformed new IDs, and active cooldown
   assert.equal(f.store.state.sync.lastSyncedDate, '2026-12-14')
 })
 
-test('evening fallback ignores stale jobs, conflicts and late successes even after a cooldown expires', async () => {
-  const now = new Date('2026-12-15T10:30:00Z')
+test('morning fallback ignores stale jobs, conflicts and late successes even after a cooldown expires', async () => {
+  const now = new Date('2026-12-15T00:12:00Z')
   const f = withYesterday(fixture(), '2026-12-14')
   const reviewDate = '2026-12-15'
   for (const extra of [{ reviewDate: '2026-12-14' }, { force: true }, { retryUnmatched: true }]) {
@@ -248,8 +250,8 @@ test('evening fallback ignores stale jobs, conflicts and late successes even aft
   assert.deepEqual(f.calls, [])
 })
 
-test('evening fallback rejects stale source data, then syncs once without changing name or visibility', async t => {
-  const now = new Date('2026-12-15T10:30:00Z')
+test('morning fallback rejects stale source data, then syncs once without changing name or visibility', async t => {
+  const now = new Date('2026-12-15T00:12:00Z')
   t.mock.timers.enable({ apis: ['Date'], now: now.getTime() })
   const f = withYesterday(fixture(), '2026-12-14')
   const options = { reviewDate: '2026-12-15' }
@@ -262,4 +264,35 @@ test('evening fallback rejects stale source data, then syncs once without changi
   assert.equal((await runCloudSync(f.sync, options, now)).ok, true)
   assert.equal((await runCloudSync(f.sync, options, now)).reason, 'already-synced')
   assert.deepEqual(f.calls, ['netease', 'netease', 'search', 'replace'])
+})
+
+test('late schedules and morning dispatches cannot start at noon, in the evening or after a date change', async () => {
+  const reviewDate = '2026-12-16'
+  for (const time of ['12:00:00', '18:30:00', '23:59:12']) {
+    const now = new Date(reviewDate + 'T' + time + '+08:00')
+    for (const options of [{ scheduledTrigger: true }, { recoveryOnly: true }, { reviewDate }]) {
+      for (const expired of [false, true]) {
+        const f = policyFixture('2026-12-14')
+        if (expired) f.state.spotify.retryAfterUntil = now.getTime() - 1
+        const run = await runCloudSync(f.sync, options, now)
+        assert.equal(run.reason, 'after-daily-window')
+        assert.deepEqual(f.calls, [])
+        assert.match(cloudRunSummary(run), /No music-provider requests/)
+      }
+    }
+  }
+  const f = policyFixture('2026-12-14')
+  assert.equal((await runCloudSync(f.sync, { reviewDate }, new Date('2026-12-17T07:12:00+08:00'))).reason, 'invalid-review-request')
+  assert.equal((await runCloudSync(f.sync, { scheduledTrigger: true }, new Date('2026-12-16T00:28:10+08:00'))).reason, 'before-daily-window')
+  assert.equal(f.calls.length, 0)
+})
+
+test('morning fallback still works after a missed day and is confined to 07:00 through 11:59', async () => {
+  const reviewDate = '2026-12-16'
+  const f = policyFixture('2026-12-14')
+  for (const time of ['06:59:59', '07:00:00', '11:59:59', '12:00:00']) {
+    const result = await runCloudSync(f.sync, { reviewDate }, new Date(reviewDate + 'T' + time + '+08:00'))
+    assert.equal(result.matchedCount === 1, ['07:00:00', '11:59:59'].includes(time))
+  }
+  assert.equal(f.calls.length, 2)
 })

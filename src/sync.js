@@ -6,6 +6,10 @@ import { dateInTimezone, hourInTimezone, resolvePlaylistName } from './config.js
 
 export { dateInTimezone, hourInTimezone }
 
+// Bound midnight handoff to one normal workflow lifetime. The report keeps
+// the day its recommendations were fetched, even if publishing ends later.
+const MAX_ROLLOVER_MS = 40 * 60_000
+
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 
 function sameSource(left, right) {
@@ -83,19 +87,31 @@ export class SyncService {
     previousIds, reviewDate } = {}) {
     const { sync } = this.store.state
     const settings = { ...this.store.state.settings }
-    const date = dateInTimezone(settings.timezone)
+    const started = new Date()
+    const date = dateInTimezone(settings.timezone, started)
     if (reviewDate && reviewDate !== date) return { skipped: true, reason: 'invalid-review-request' }
     const ownerOf = state => state.spotify.profile?.id ?? state.sync.ownerId
     const owner = ownerOf(this.store.state)
     const initialDestination = sync.playlistId
+    const initialCheckpoint = sync.checkpoint
     let playlistId = initialDestination
     let playlistUrl = sync.playlistUrl
     const checkDestination = () => {
       const current = this.store.state
       if (current.sync.playlistId !== playlistId || ownerOf(current) !== owner ||
         current.settings.spotifyClientId !== settings.spotifyClientId || !current.spotify.refreshToken ||
-        current.settings.neteaseCookie !== settings.neteaseCookie || dateInTimezone(current.settings.timezone) !== date) {
-        throw new Error('Sync date, account or destination changed. Start a fresh sync.')
+        current.settings.neteaseCookie !== settings.neteaseCookie || current.settings.timezone !== settings.timezone) {
+        throw new Error('Sync account, timezone or destination changed. Start a fresh sync.')
+      }
+      const now = new Date()
+      const today = dateInTimezone(settings.timezone, now)
+      // A timezone change between runs can leave a future-dated checkpoint.
+      // Replace that stale plan, but never overwrite a newer in-flight batch.
+      const checkpoint = current.sync.checkpoint
+      if (current.sync.lastSyncedDate > date || current.sync.lastSuccessfulRun?.date > date ||
+        (checkpoint?.date > date && (checkpoint !== initialCheckpoint || today !== date)) ||
+        (today !== date && (today < date || now - started > MAX_ROLLOVER_MS))) {
+        throw Object.assign(new Error('Expired recommendation batch'), { code: 'source-date-changed' })
       }
     }
     this.progress('sync-preflight')
@@ -108,7 +124,7 @@ export class SyncService {
     if (!this.store.state.spotify.refreshToken) throw new Error('Connect Spotify first')
     if (requireExistingPlaylist && !sync.playlistId) throw new Error('Configure the existing Spotify playlist ID')
 
-    const startedAt = new Date().toISOString()
+    const startedAt = started.toISOString()
     if (scheduled) {
       this.progress('save-attempt')
       await this.store.update((data) => { data.sync.lastScheduledAttemptAt = Date.now() })
@@ -118,6 +134,10 @@ export class SyncService {
       const songs = await this.getRecommendations(settings.neteaseCookie)
       if (!Array.isArray(songs) || !songs.length || songs.some(song => typeof song?.name !== 'string' || !song.name.trim())) {
         throw new Error('Invalid or empty NetEase recommendations')
+      }
+      // If the fetch itself straddled midnight, the source day is ambiguous.
+      if (dateInTimezone(settings.timezone) !== date) {
+        return { skipped: true, reason: 'source-date-changed', date }
       }
       // Reuse this exact response for matching. Do not replace an in-progress
       // checkpoint, spend Spotify budget or mark the day done on a stale batch.
@@ -295,6 +315,7 @@ export class SyncService {
       return run
     } catch (error) {
       if (error.source === 'github-state') throw error
+      if (error.code === 'source-date-changed') return { skipped: true, reason: error.code, date }
       const run = {
         ok: false,
         date,

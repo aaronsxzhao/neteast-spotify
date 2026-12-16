@@ -7,7 +7,7 @@ import { encryptState } from '../src/cloud-state.js'
 import { reviewCatchup } from '../scripts/review-catchup.js'
 
 const date = '2026-12-15'
-const now = () => new Date(date + 'T10:30:00Z')
+const now = () => new Date(date + 'T07:12:00+08:00')
 const key = 'a8'.repeat(32)
 function fixture(t) {
   const directory = mkdtempSync(join(tmpdir(), 'relay-review-'))
@@ -34,7 +34,7 @@ function fixture(t) {
   return { check, github, posts, local, cloud }
 }
 
-test('evening review defaults to read-only and reserves just one dated non-forced dispatch', t => {
+test('morning review defaults to read-only and reserves just one dated non-forced dispatch', t => {
   const { check, posts } = fixture(t)
   assert.equal(check(), 'eligible-dry-run')
   assert.equal(posts.length, 0)
@@ -54,7 +54,7 @@ test('timeout after dispatch keeps the reservation across a repeat of the same r
   assert.equal(posts.length, 1)
 })
 
-test('wrong account, foreign playlist or missing identity cannot submit an evening run', t => {
+test('wrong account, foreign playlist or missing identity cannot submit a morning run', t => {
   const { check, github, cloud, posts } = fixture(t)
   assert.throws(() => check({ dispatch: true, owner: 'other' }), /destination/)
   assert.throws(() => check({ dispatch: true, playlist: '' }), /identity/)
@@ -65,7 +65,7 @@ test('wrong account, foreign playlist or missing identity cannot submit an eveni
   assert.equal(posts.length, 0)
 })
 
-test('evening checks honor local and cloud pauses, active workflows, dates and actual successes', t => {
+test('morning checks honor local and cloud pauses, active workflows, dates and actual successes', t => {
   const { check, github, posts, cloud, local } = fixture(t)
   const run = () => check({ dispatch: true })
   assert.equal(check({ date: '2026-12-14', dispatch: true }), 'outside-review-window')
@@ -86,4 +86,12 @@ test('evening checks honor local and cloud pauses, active workflows, dates and a
   cloud.sync.lastSuccessfulRun = { ok: true, date, playlistId: 'daily' }
   assert.equal(run(), 'already-synced')
   assert.equal(posts.length, 0)
+})
+
+test('morning helper never calls GitHub outside the same Beijing morning', () => {
+  for (const time of ['00:28:10', '06:59:59', '12:00:00', '18:30:00', '23:59:12']) {
+    const result = reviewCatchup({ date, owner: 'verified', playlist: 'daily', dispatch: true },
+      { now: () => new Date(date + 'T' + time + '+08:00'), request: () => assert.fail('network call') })
+    assert.equal(result.reason, 'outside-review-window')
+  }
 })

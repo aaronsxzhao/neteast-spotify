@@ -10,17 +10,19 @@ Use existing request safety for any authenticated check. Verify `/me`, inspect l
 
 After every miss has a documented conclusion, implement only supported fixes as one review batch. Add positive and negative regressions, replay all previously confirmed songs and run the full suite. Stage only related files, commit and push normally to main, then verify the remote SHA. If there is no matching change justified by evidence, say so; do not manufacture aliases or pointers. Retain useful evidence and regression coverage. Report failures or conflicts without forcing a push.
 
-Report actual imported count separately from candidate recovery or offline test coverage. Include every unresolved song and the checked scope. The only automatic write allowed by this review is the evening catch-up below. Never force a second sync after a successful import or a matcher change. Preserve the playlist title, visibility and cover.
+Report actual imported count separately from candidate recovery or offline test coverage. Include every unresolved song and the checked scope. The evening review never dispatches a sync. Preserve the playlist title, visibility and cover.
 
-## Evening catch-up for the owner
+## Morning catch-up for the owner
 
-At the 18:30 Beijing review, check the encrypted success report first. If missing, diagnose the runs before catalog queries. The local helper targets only the owner's repository and requires the expected GitHub login, Spotify identity and playlist. Use the GitHub CLI on PATH or set `DAILY_RELAY_GH_PATH` to the verified CLI. The read-only check uses this command.
+The local Codex check is independent of GitHub's scheduled event. It checks at 07:12, 08:12, 09:12, 10:12 and 11:12 Beijing time. It can submit at most one date-bound workflow dispatch per day. Only the morning check may use this fallback. The 18:30 review stays read-only for Spotify.
+
+Use the GitHub CLI on PATH or set `DAILY_RELAY_GH_PATH` to the verified CLI. This invocation is read-only.
 
 ```sh
 node scripts/review-catchup.js --date YYYY-MM-DD --owner SPOTIFY_USER_ID --playlist PLAYLIST_ID
 ```
 
-For the scheduled evening review, add `--dispatch` only if today's successful report is missing. The helper checks pending runs and local and cloud pauses, then reserves one attempt under `.data/catalog-review/records/` before submitting a non-forced request for that date. Keep the reservation on timeout. Never resubmit a possibly accepted request. If a run is active, wait and check its result before deciding. Verify the resulting encrypted report before counting imports or starting catalog requests. A missing report, a skipped run or an active cooldown remains pending. This local fallback depends on the review running and the CLI retaining access.
+For the morning task, add `--dispatch` only if today's successful report is missing. Both the local helper and the runner reject requests outside 07:00–11:59 or for another date. The helper verifies the owner's GitHub account, local Spotify identity, destination playlist, workflow status, pending runs, and local and cloud pauses. It reserves the daily attempt under `.data/catalog-review/records/` before the POST. Keep that reservation even if the response is lost. Check active runs and verify the encrypted report before counting a success. This fallback needs the local Codex task and CLI access. A submitted request still depends on GitHub runner availability.
 
 ## Carry unfinished work forward
 

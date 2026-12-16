@@ -195,15 +195,58 @@ test('profile verification and destination switching are atomic, sign-out retain
   assert.throws(() => client.safety.check(), { status: 429 })
 })
 
-test('crossing midnight in the source timezone stops publication of a stale plan', async t => {
-  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-30T15:59:59Z') })
-  const { service, spotify, writes } = fixture()
-  spotify.searchTracks = async () => {
-    t.mock.timers.tick(2000)
-    return tracks
+test('an in-flight batch can finish just past midnight without claiming the next day', async t => {
+  const start = Date.parse('2026-12-15T23:59:32+08:00')
+  t.mock.timers.enable({ apis: ['Date'], now: start })
+  for (const phase of ['matching', 'playlist-write', 'playlist-metadata']) {
+    t.mock.timers.setTime(start)
+    const { service, spotify, state, writes } = fixture()
+    const sync = service()
+    let crossed = false
+    sync.onProgress = event => {
+      if (!crossed && event.phase === phase) {
+        t.mock.timers.tick(35000)
+        crossed = true
+      }
+    }
+    let description
+    spotify.updatePlaylist = async (_, details) => { description = details.description }
+    const run = await sync.run()
+    assert.equal(crossed, true)
+    assert.equal(run.ok, true)
+    assert.equal(run.date, '2026-12-15')
+    assert.equal(dateInTimezone('Asia/Shanghai', new Date(run.finishedAt)), '2026-12-16')
+    assert.equal(state.sync.lastSyncedDate, '2026-12-15')
+    assert.match(description, /2026-12-15/)
+    assert.equal(writes.length, 1)
+    assert.equal(state.sync.checkpoint, undefined)
+    const morning = await runCloudSync({ store: sync.store, run: () => 'eligible' }, { scheduledTrigger: true },
+      new Date('2026-12-16T07:03:00+08:00'))
+    assert.equal(morning, 'eligible')
   }
-  await assert.rejects(service().run(), /Sync date/)
-  assert.deepEqual(writes, [])
+})
+
+test('do not publish a batch fetched across midnight, an expired batch or one superseded by a newer day', async t => {
+  const start = Date.parse('2026-12-31T23:59:59+08:00')
+  t.mock.timers.enable({ apis: ['Date'], now: start })
+  for (const fault of ['fetch', 'late', 'newer-success', 'newer-checkpoint', 'timezone']) {
+    t.mock.timers.setTime(start)
+    const { service, spotify, state, writes } = fixture()
+    const sync = service()
+    if (fault === 'fetch') sync.getRecommendations = async () => { t.mock.timers.tick(2000); return songs }
+    spotify.searchTracks = async () => {
+      t.mock.timers.tick(fault === 'late' ? 40 * 60000 + 1 : 2000)
+      if (fault === 'newer-success') state.sync.lastSyncedDate = '2027-01-01'
+      if (fault === 'newer-checkpoint') state.sync.checkpoint = { date: '2027-01-01', completed: 1 }
+      if (fault === 'timezone') state.settings.timezone = 'Asia/Tokyo'
+      return tracks
+    }
+    if (fault === 'timezone') await assert.rejects(sync.run(), /timezone/)
+    else assert.equal((await sync.run()).reason, 'source-date-changed')
+    assert.deepEqual(writes, [])
+    if (fault === 'newer-checkpoint') assert.equal(state.sync.checkpoint.date, '2027-01-01')
+    assert.equal(state.sync.lastSyncedDate, fault === 'newer-success' ? '2027-01-01' : undefined)
+  }
 })
 
 test('a pause raised during the final write survives success bookkeeping', async () => {

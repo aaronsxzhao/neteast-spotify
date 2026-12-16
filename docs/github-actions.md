@@ -1,12 +1,14 @@
 # GitHub Actions daily sync
 
-The `Daily Spotify Sync` workflow runs on GitHub's Ubuntu runners at approximately 07:00 Beijing time. Recovery runs at 08:00, 09:00 and 10:00 skip automatically if today's sync succeeded. The cron uses UTC: 23:00 on the preceding UTC date, then 00:00, 01:00 and 02:00. The sync date is still calculated in the configured timezone, not the UTC date. GitHub may delay or drop schedules; this is not an exact-time guarantee.
+The owner's GitHub schedule checks every 15 minutes from 06:03 to 11:48 Beijing time. The UTC hours are 22–23 on the preceding date and 00–03 on the current date. Installed copies check at the same minute offsets throughout the day so the preflight can use the configured local timezone. [GitHub schedules](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) can arrive late or be dropped during busy periods.
 
-Additional checks run at minutes 05, 20, 35 and 50 of every hour. From 06:00 local time they can start early when the same playlist has a complete successful report for yesterday. Otherwise normal scheduling starts at 07:00. The gate uses the actual start time in the configured timezone.
+The preflight and sync runtime both check the actual local clock. A scheduled job may run at 06:xx only with a complete successful report for yesterday. The ordinary window begins at 07:00. At noon, new automatic runs stop, including delayed triggers and expired cooldown recoveries. Manual runs remain available and still respect provider and local pauses.
 
 Automatic checks compare the NetEase song IDs against the last complete successful batch, including misses. At least one new ID indicates a change. Reordering, duplicates and subsets produce `source-unchanged` with zero Spotify requests. The checkpoint and last success date are preserved. Matching uses the same NetEase response. If two genuine daily batches contain identical IDs, the system cannot distinguish them. A first run without a comparison uses the regular window.
 
-An active cooldown blocks both music providers. On expiry, a pending recovery can resume even after a same-day success. The owner's [evening review](daily-review.md) can request a non-forced catch-up for a specific date. The workflow rechecks the date and success both before installing dependencies and in the sync runtime. A late or duplicate review must skip, even with an expired pause. Check the `Synced ...` summary and encrypted report to verify a write.
+An active cooldown blocks both music providers. On expiry, a pending recovery can resume even after a same-day success. The owner's independent [morning check](daily-review.md) can request a non-forced catch-up for a specific date. The workflow rechecks the date and success both before installing dependencies and in the sync runtime. A late or duplicate review must skip, even with an expired pause. Check the `Synced ...` summary and encrypted report to verify a write.
+
+A batch fetched before midnight may finish across midnight within the 40-minute workflow lifetime. Its description, checkpoint and successful date keep the source day. A fetch that crosses midnight, a superseding day or an expired rollover stops with `source-date-changed`. A later morning still checks its own recommendations.
 
 ## Request safety and resumable sync
 
@@ -32,8 +34,8 @@ API references: [Spotify search](https://developer.spotify.com/documentation/web
 
 ### Pacing and recovery
 
-- Spotify requests are serialized, at least 6 seconds apart (8 seconds for the evening fallback), with at most 5 requests per rolling 30 seconds. A short pacing wait continues inside the run; the old 60/hour hard pause is retired. A 300-request per-run safety ceiling saves progress and pauses for 15 minutes. Authorization, search, and playlist writes all count. Reservations are encrypted before sending and survive runner restarts. These application limits are not Spotify's published quota or a guarantee against 429; see [Spotify rate limits](https://developer.spotify.com/documentation/web-api/concepts/rate-limits).
-- On upgrade, only the legacy `request-budget` local deadline is retired. Real Spotify cooldowns, network backoff, request reservations and matching checkpoints remain intact. An expected safety pause exits cleanly with an explicit pending summary, not a misleading generic error; only a completed playlist update records a successful sync date. Recovery checks every 15 minutes resume eligible pending work.
+- Spotify requests are serialized, at least 6 seconds apart (8 seconds for the morning fallback), with at most 5 requests per rolling 30 seconds. A short pacing wait continues inside the run; the old 60/hour hard pause is retired. A 300-request per-run safety ceiling saves progress and pauses for 15 minutes. Authorization, search, and playlist writes all count. Reservations are encrypted before sending and survive runner restarts. These application limits are not Spotify's published quota or a guarantee against 429; see [Spotify rate limits](https://developer.spotify.com/documentation/web-api/concepts/rate-limits).
+- On upgrade, only the legacy `request-budget` local deadline is retired. Real Spotify cooldowns, network backoff, request reservations and matching checkpoints remain intact. An expected safety pause exits cleanly with an explicit pending summary, not a misleading generic error; only a completed playlist update records a successful sync date. Morning checks resume eligible pending work.
 - Every 429 (including short waits and token-endpoint responses) persists `Retry-After` and stops immediately. No in-process 429 retry. Seconds and HTTP-date headers are supported; an absent/invalid header defaults to 60 seconds. The next scheduled check still observes the full saved deadline.
 - Read-only GET/HEAD requests retry a 5xx or network failure at most twice within the same run, with 2s/8s base waits (also subject to normal pacing). The deadline is persisted before waiting. A server-supplied wait above 60s stops instead; no Retry-After is shortened. Persistent failures then use the existing 15-minute exponential backoff, capped at 4 hours. Token authorization and playlist writes are not automatically replayed because their outcome may be ambiguous. A 429 always stops immediately, including after a failed read retry. Force cannot bypass saved pauses or budgets.
 - Only explicitly identified music-provider HTTP 408/5xx or transport failures create additional transient backoff. Programming exceptions, authorization failures and unclassified errors fail visibly without inventing a network/Spotify cooldown. Existing saved deadlines are never shortened by this classification change. Public failure diagnostics include bounded `failureKind`, `errorType` and `source`, not provider messages, stacks or credentials.
@@ -78,13 +80,15 @@ References: [GitHub schedules](https://docs.github.com/en/actions/reference/work
 
 ## 排查“没有按时同步”
 
-现有工作流输出 `DAILY_RELAY_AUDIT` 结构化日志，不引入外部调度器，也不新增音乐接口请求。每条带 UTC 时间，任务入口另带北京时间、实际触发方式、命中的完整 cron、运行 ID 和代码版本。
+工作流输出 `DAILY_RELAY_AUDIT` 结构化日志。每条带 UTC 时间，任务入口另带北京时间、实际触发方式、命中的完整 cron、运行 ID 和代码版本。
 
 | 证据 | 含义 |
 | --- | --- |
 | 对应时段没有 Actions run | 当前没有可见的运行记录；应用日志无法证明 GitHub 内部是否丢弃或延迟了触发 |
 | 有 run，但 queued / pending 或 job skipped | 已创建运行，但尚未启动执行，或 job 条件不满足；查 Actions 状态和时间 |
 | `workflow-start`，没有 `app-start` | runner 已启动，但同步程序没进入；`workflow-end.steps` 标明 checkout、安装、测试是否失败或跳过 |
+| `after-daily-window` | 实际启动时间已到中午，跳过自动同步 |
+| `source-date-changed` | 取歌跨日、跨日任务过期或已有更新日期的批次，当前批次未登记成功 |
 | `app-result` 的 `reason` 为 `source-unchanged` | 网易云没有新曲目 ID，未请求 Spotify，后续仍可再次检查 |
 | `preflight-result` 或 `policy-decision` 为 skipped | 检查跳过原因，包括 `already-synced`（当天完成）、`before-daily-window`（尚不满足提前检查条件）、`invalid-review-request`（复核日期或参数无效）、`provider-cooldown`（Spotify 冷却）或本地安全暂停 |
 | `app-stage` 后 `app-end` 为 failed | 程序已启动并失败；phase 标出状态读取、网易云获取、匹配、进度保存、歌单写入等阶段；status 仅输出数值状态码 |

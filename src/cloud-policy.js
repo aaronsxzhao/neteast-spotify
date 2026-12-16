@@ -13,6 +13,13 @@ function previousBatch(status, today) {
   return new Set(ids.map(String))
 }
 
+// Date-bound fallback requests can be delayed in the GitHub queue.
+// Both the submitting client and the runner must check local time.
+export function inMorningWindow(timezone, now) {
+  const hour = hourInTimezone(timezone, now)
+  return hour >= 7 && hour < 12
+}
+
 export function cloudGate({ spotify, settings, sync: status }, {
   force = false, scheduledTrigger = false, recoveryOnly = false, applyBudgetMigration = false,
   reviewDate, retryUnmatched = false,
@@ -37,12 +44,14 @@ export function cloudGate({ spotify, settings, sync: status }, {
     (status.lastSuccessfulRun?.ok && status.lastSuccessfulRun.date === today))) {
     return skip({ reason: 'already-synced' })
   }
-  const previousIds = !force && (scheduledTrigger || recoveryOnly || reviewDate) && previousBatch(status, today)
-  if ((scheduledTrigger || recoveryOnly) && !force && !recoveryPending) {
+  const automatic = !force && (scheduledTrigger || recoveryOnly || reviewDate)
+  const previousIds = automatic && previousBatch(status, today)
+  if (automatic && !inMorningWindow(settings.timezone, now)) {
     const hour = hourInTimezone(settings.timezone, now)
     // A multi-day gap would make yesterday's stale batch look new at 06:00.
     const yesterday = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10)
-    if (hour < 6 || (hour < 7 && (!previousIds || status.lastSyncedDate !== yesterday))) {
+    if (hour >= 12) return skip({ reason: 'after-daily-window' })
+    if (reviewDate || hour !== 6 || !previousIds || status.lastSyncedDate !== yesterday) {
       return skip({ reason: 'before-daily-window' })
     }
   }
@@ -98,10 +107,12 @@ export async function runCloudSync(sync, options = {}, now = new Date()) {
 }
 
 export function cloudRunSummary(run) {
-  if (run.paused) return `Sync paused (${run.reason}) until ${run.retryAt}; ${run.completedSongs} songs processed, saved progress retained. This is not a completed sync. Scheduled recovery checks every 15 minutes will resume eligible work.`
+  if (run.paused) return `Sync paused (${run.reason}) until ${run.retryAt}; ${run.completedSongs} songs processed, saved progress retained. This is not a completed sync. A morning check will resume eligible work.`
   if (!run.skipped) return `Synced ${run.matchedCount} of ${run.sourceCount} tracks for ${run.date}.${run.alternateVersionCount ? ` Includes ${run.alternateVersionCount} alternate versions by the same artists.` : ''}`
-  if (run.reason === 'provider-cooldown') return `Waiting for provider cooldown until ${run.retryAt}; no music-provider requests made. Scheduled recovery checks every 15 minutes will retry after expiry.`
+  if (run.reason === 'provider-cooldown') return `Waiting for provider cooldown until ${run.retryAt}; no music-provider requests made. A morning check can resume after expiry.`
   if (run.reason === 'before-daily-window') return 'Before 07:00 local time, checks start at 06:00 only with a complete prior-day report. No music-provider requests made.'
+  if (run.reason === 'after-daily-window') return 'The morning sync window ended at noon. No music-provider requests made.'
+  if (run.reason === 'source-date-changed') return 'The recommendation date changed before the batch could be verified. No sync was recorded.'
   if (run.reason === 'source-unchanged') return 'NetEase returned no new source IDs. Kept the playlist and checkpoint intact. No Spotify requests made. A later check can retry.'
   if (run.reason === 'invalid-review-request') return 'Skipped a stale or incompatible date-bound review request. No music-provider requests made.'
   if (run.retryAt) return `Local safety pause (${run.reason}) until ${run.retryAt}; no music-provider requests made. Saved progress will resume on a later run.`
