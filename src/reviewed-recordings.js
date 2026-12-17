@@ -349,6 +349,32 @@ const recordings = [
     },
     "evidence": "https://www.sokabekeiichi.com/about/",
     "verifiedAt": "2026-12-13T10:38:10.877Z"
+  },
+  {
+    "source": {
+      "id": 432821964,
+      "name": "恋",
+      "artists": ["星野源"],
+      "album": "恋",
+      "durationMs": 253333
+    },
+    "target": {
+      "id": "1vNwRQj10QOLTOTyQYvD0s",
+      "name": "Koi",
+      "artists": ["Gen Hoshino"],
+      "primaryArtistId": "1S2S00lgLYLGHWA44qGEUs",
+      "album": "Koi",
+      "durationMs": 253333
+    },
+    "evidence": "https://www.hoshinogen.com/works/detail/?id=25",
+    "verifiedAt": "2026-12-17T10:39:05.281Z",
+    "alternate": {
+      "id": "4nmjL1mUKOAfAbo9QG9tSE",
+      "album": "POP VIRUS",
+      "durationMs": 251266,
+      "evidence": "https://www.hoshinogen.com/works/detail/?id=8",
+      "verifiedAt": "2026-12-17T10:39:13.302Z"
+    }
   }
 ]
 const clean = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim()
@@ -358,9 +384,17 @@ export function reviewedRecording(song) {
     roster((song.ar || song.artists || []).map(a=>a.name)) === roster(s.artists) &&
     clean(song.al?.name || song.album?.name) === clean(s.album) && Number(song.dt || song.duration) === s.durationMs)
 }
-export function reviewedCandidate(song,candidate) {
-  const row=reviewedRecording(song),t=row?.target
-  return t && candidate.id === t.id && clean(candidate.name) === clean(t.name) &&
-    roster((candidate.artists || []).map(a=>a.name)) === roster(t.artists) &&
-    clean(candidate.album?.name) === clean(t.album) && Number(candidate.duration_ms) === t.durationMs ? row : null
+export function reviewedCandidate(song, candidate) {
+  const row = reviewedRecording(song)
+  if (!row || !candidate.id) return null
+  const { target, alternate } = row
+  // An album counterpart shares the exact title, ordered credits and artist ID.
+  // Its recording ID, album and duration must be independently verified.
+  const edition = candidate.id === target.id ? target : alternate
+  if (!edition || candidate.id !== edition.id || (edition === alternate && !target.primaryArtistId)) return null
+  if (target.primaryArtistId && (candidate.artists?.[0]?.id !== target.primaryArtistId ||
+    candidate.is_playable !== true || candidate.restrictions?.reason)) return null
+  return clean(candidate.name) === clean(target.name) &&
+    roster((candidate.artists || []).map(a => a.name)) === roster(target.artists) &&
+    clean(candidate.album?.name) === clean(edition.album) && Number(candidate.duration_ms) === edition.durationMs ? row : null
 }
