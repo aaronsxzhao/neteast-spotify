@@ -152,10 +152,11 @@ test('identical concurrent reads share one request and distinct reads share one 
 test('failed reads and malformed 200s never become cached empty catalogs', async () => {
   const { store, state } = fixture()
   state.sync.checkpoint = {}
-  const replies = [{}, { access_token: 'ok', expires_in: 3600 }, {}, { tracks: { items: [null, tracks[0]] } }]
+  const replies = [{}, { access_token: 'ok', expires_in: 3600 }, {},
+    { tracks: { items: [{ ...tracks[0], artists: [null] }] } }, { tracks: { items: [null, tracks[0]] } }]
   const client = new SpotifyClient(store, async () => Response.json(replies.shift()), { minIntervalMs: 0 })
   client.beginRun({ deferCatalogPersistence: true })
-  for (const operation of ['token', 'catalog']) {
+  for (const operation of ['token', 'catalog', 'track']) {
     await assert.rejects(client.searchTracks('x'), new RegExp('Invalid Spotify ' + operation))
     assert.equal(state.sync.searchCache, undefined)
   }
@@ -268,4 +269,56 @@ test('a stale 401 cannot replay a write with a different login', async () => {
   }, { minIntervalMs: 0 })
   await assert.rejects(client.replacePlaylist('existing', ['spotify:track:one']), /login changed/)
   assert.deepEqual(headers, ['Bearer old'])
+})
+
+test('no stale login or destination may send after waiting, persisting a reservation or retrying a read', async () => {
+  for (const phase of ['wait', 'save', 'retry']) {
+    const { store, state } = fixture()
+    let now = Date.now(), calls = 0
+    Object.assign(state.spotify, { accessToken: 'old', expiresAt: now + 60000, requestTimes: phase === 'wait' ? [now] : [] })
+    if (phase === 'save') store.update = async change => { await change(state); state.sync.playlistId = 'other' }
+    const client = new SpotifyClient(store, async () => {
+      calls++
+      return new Response('', { status: 502 })
+    }, { now: () => now, sleep: async ms => { now += ms; state.spotify.profile.id = 'other' } })
+    await assert.rejects(phase === 'retry' ? client.searchTracks('x') :
+      client.replacePlaylist('existing', ['spotify:track:one']), /login changed/)
+    assert.equal(calls, phase === 'retry' ? 1 : 0)
+    assert.equal(client.safety.stats.requests, calls)
+  }
+})
+
+test('invalid request limits cannot silently disable the run or hourly budget', () => {
+  const { store } = fixture()
+  for (const key of ['maxPerRun', 'maxPerHour']) for (const bad of [-1, NaN, 1.2, '300']) {
+    assert.throws(() => new RequestSafety(store, { [key]: bad }), RangeError)
+  }
+})
+
+test('a damaged source batch fails before spending requests or replacing a good playlist', async () => {
+  const { store, writes, spotify } = fixture()
+  let queries = 0
+  spotify.searchTracks = async () => { queries++; return tracks }
+  for (const change of [{ dt: -1 }, { ar: [null] }, { ar: 'Singer' }, { name: ' ' }]) {
+    const service = new SyncService(store, spotify, async () => [songs[0], { ...songs[1], ...change }])
+    await assert.rejects(service.run(), { source: 'netease', code: 'invalid-response' })
+  }
+  assert.equal(queries, 0)
+  assert.deepEqual(writes, [])
+})
+
+test('local scheduling uses the supplied clock for cooldown and attempt spacing alike', () => {
+  const { state, service } = fixture()
+  const now = new Date('2025-04-01T01:00:00Z')
+  Object.assign(state.settings, { scheduleEnabled: true, scheduleHour: 8 })
+  state.sync.lastScheduledAttemptAt = now.getTime() - 3600000 + 1
+  assert.equal(service().shouldRun(now), false)
+  state.sync.lastScheduledAttemptAt--
+  assert.equal(service().shouldRun(now), true)
+  for (const field of ['retryNotBefore', 'retryAfterUntil']) {
+    state.spotify[field] = now.getTime() + 1
+    assert.equal(service().shouldRun(now), false)
+    state.spotify[field]--
+    assert.equal(service().shouldRun(now), true)
+  }
 })

@@ -2,7 +2,8 @@ const NETWORK_CODES = new Set(['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'ENOTF
   'EPIPE', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT',
   'UND_ERR_BODY_TIMEOUT', 'UND_ERR_SOCKET', 'CERT_HAS_EXPIRED', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE'])
 export function safeNetworkDiagnostic(error) {
-  const code = [error?.code, error?.cause?.code, ...(error?.cause?.errors || []).map(e => e?.code)]
+  const nested = error?.cause?.errors
+  const code = [error?.code, error?.cause?.code, ...(Array.isArray(nested) ? nested.map(e => e?.code) : [])]
     .find(code => NETWORK_CODES.has(code))
   return code || (['AbortError', 'TimeoutError'].includes(error?.name) ? error.name : 'UNKNOWN_NETWORK_ERROR')
 }
@@ -45,7 +46,7 @@ export function pauseError(reason, until, status) {
 }
 
 export function retryDeadline(value, now, fallbackSeconds = 60) {
-  const seconds = value?.trim() ? Number(value) : NaN
+  const seconds = String(value ?? '').trim() ? Number(value) : NaN
   const date = Number.isFinite(seconds) ? now + Math.max(0, seconds) * 1000 : Date.parse(value)
   return Number.isFinite(date) && date > now ? date : now + fallbackSeconds * 1000
 }
@@ -63,7 +64,8 @@ export class RequestSafety {
     this.maxPerHour = maxPerHour
     this.maxPerWindow = maxPerWindow
     this.windowMs = windowMs
-    if (!Number.isSafeInteger(maxPerWindow) || maxPerWindow < 1 || !Number.isFinite(windowMs) || windowMs <= 0 ||
+    if (![maxPerHour, maxPerRun].every(limit => limit === Infinity || (Number.isSafeInteger(limit) && limit >= 0)) ||
+      !Number.isSafeInteger(maxPerWindow) || maxPerWindow < 1 || !Number.isFinite(windowMs) || windowMs <= 0 ||
       !Number.isFinite(minIntervalMs) || minIntervalMs < 0) throw new RangeError('Invalid Spotify pacing')
     this.sent = []
     this.beginRun()
@@ -99,23 +101,25 @@ export class RequestSafety {
     return error
   }
 
-  fetch(fetchImpl, url, options) {
-    const operation = this.queue.then(() => this.fetchWithRetries(fetchImpl, url, options))
+  fetch(fetchImpl, url, options, beforeSend) {
+    const operation = this.queue.then(() => this.fetchWithRetries(fetchImpl, url, options, beforeSend))
     this.queue = operation.catch(() => {})
     return operation
   }
 
-  async fetchWithRetries(fetchImpl, url, options) {
+  async fetchWithRetries(fetchImpl, url, options, beforeSend) {
     // Retry only reads: a timed-out token rotation or playlist POST may have
     // already taken effect. Never replay these ambiguous writes automatically.
     const readOnly = ['GET', 'HEAD'].includes((options?.method || 'GET').toUpperCase())
     for (let attempt = 0; ; attempt++) {
       try {
-        const response = await this.sendOnce(fetchImpl, url, options)
+        const response = await this.sendOnce(fetchImpl, url, options, beforeSend)
         if (this.store.state.spotify.pauseReason === 'transient-retry') {
           await this.store.update(state => {
-            delete state.spotify.retryNotBefore
-            delete state.spotify.pauseReason
+            if (state.spotify.pauseReason === 'transient-retry' && state.spotify.retryNotBefore <= this.now()) {
+              delete state.spotify.retryNotBefore
+              delete state.spotify.pauseReason
+            }
           })
         }
         return response
@@ -165,8 +169,12 @@ export class RequestSafety {
     }
   }
 
-  async sendOnce(fetchImpl, url, options) {
+  async sendOnce(fetchImpl, url, options, beforeSend) {
+    beforeSend?.()
     await this.reserve()
+    // A login may change while waiting for a slot or persisting its reservation.
+    // A cancelled reservation stays counted. Never retry a failed identity guard.
+    beforeSend?.()
     this.stats.requests++
     this.stats.lastOperation = url.includes('/api/token') ? 'authorization' : url.includes('/search?') ? 'search' : 'playlist-or-profile'
     let response

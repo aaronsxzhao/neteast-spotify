@@ -39,6 +39,19 @@ test('misses evict old hints and same-day reuse does not extend their age', () =
   assert.deepEqual(cachedTrackIds(state, savedMatch.source), [])
 })
 
+test('an account switch, contradictory duplicate or damaged hint cannot reuse a cached pointer', () => {
+  const state = newState()
+  state.sync.ownerId = 'one'
+  saveTrackHints(state, [savedMatch], [])
+  state.spotify.profile = { id: 'two' }
+  assert.deepEqual(cachedTrackIds(state, savedMatch.source), [])
+  state.spotify.profile.id = 'one'
+  assert.deepEqual(cachedTrackIds(state, savedMatch.source), [id])
+  state.sync.confirmedTrackHints.entries.invalid = null
+  saveTrackHints(state, [savedMatch], [savedMatch.source])
+  assert.deepEqual(state.sync.confirmedTrackHints.entries, {})
+})
+
 test('next-day sync revalidates a cached ID, preserving playlist order with no searches', async () => {
   const state = newState(), writes = [], lookups = []
   saveTrackHints(state, [savedMatch], [], Date.now() - 86400000)

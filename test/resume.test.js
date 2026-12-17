@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CloudStore } from '../src/cloud-state.js'
+import { CloudStore, decryptState } from '../src/cloud-state.js'
 import { SyncService } from '../src/sync.js'
 import { SpotifyClient } from '../src/spotify.js'
 
@@ -9,6 +9,53 @@ const key = 'ab'.repeat(32)
 const sources = ['Alpha Specific Song', 'Beta Specific Song'].map((name, i) => ({ id: i + 1, name, ar: [{ name: 'Singer' }], dt: 200000 }))
 sources[1].alia = ['Beta Alternate Title']
 const candidate = source => ({ id: String(source.id), uri: `spotify:track:${source.id}`, name: source.name, artists: source.ar, duration_ms: source.dt })
+
+test('31-track cloud run reserves every send, shares saves and stops at a failed flush', async t => {
+  const batch = Array.from({ length: 31 }, (_, i) => ({ ...sources[0], id: i + 1, name: 'Summer day ' + (i + 1) }))
+  for (const interrupt of [true, false]) {
+    let now = Date.now(), sends = 0, searches = 0, saves = 0, written, snapshot
+    const remote = {
+      async load() {},
+      async save(text) {
+        const next = decryptState(text, key)
+        if (interrupt && next.sync.checkpoint?.completed === 1) {
+          throw Object.assign(Error('state conflict'), { source: 'github-state' })
+        }
+        saves++
+        snapshot = next
+      },
+    }
+    const store = new CloudStore(config, key, remote)
+    await store.load()
+    const client = new SpotifyClient(store, async (url, options) => {
+      sends++
+      assert.equal(snapshot.spotify.requestTimes.at(-1), now)
+      assert.equal(snapshot.sync.checkpoint.completed, searches)
+      if (url.includes('/api/token')) return Response.json({ access_token: 'token', expires_in: 3600 })
+      if (url.includes('/search?')) {
+        const song = batch[searches++]
+        assert.ok(new URL(url).searchParams.get('q').includes(song.name))
+        return Response.json({ tracks: { items: [candidate(song)] } })
+      }
+      assert.equal(searches, batch.length)
+      if (url.endsWith('/items')) written = JSON.parse(options.body).uris
+      else assert.equal(snapshot.sync.checkpoint.itemsWrittenFor, config.playlistId)
+      return new Response(null, { status: 204 })
+    }, { now: () => now, sleep: async ms => { now += ms } })
+    const run = new SyncService(store, client, async () => batch).run()
+    if (interrupt) {
+      await assert.rejects(run, { source: 'github-state' })
+      assert.deepEqual([searches, snapshot.sync.checkpoint.completed, written], [1, 0, undefined])
+      continue
+    }
+    assert.equal((await run).matchedCount, batch.length)
+    assert.deepEqual(written, batch.map(s => candidate(s).uri))
+    assert.equal(snapshot.sync.checkpoint, undefined)
+    t.diagnostic(JSON.stringify({ sends, searches, saves }))
+    assert.equal(sends, batch.length + 3)
+    assert.ok(saves <= sends + 5)
+  }
+})
 
 for (const failure of ['503', 'budget']) test(`fresh cloud runner resumes songs and partial queries after ${failure} without changing playlist early`, async () => {
   const remote = { text: null, async load() { return this.text }, async save(text) { this.text = text } }

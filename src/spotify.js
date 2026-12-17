@@ -45,14 +45,27 @@ export function clearSpotifySession(state) {
   }
 }
 
+function projectCredits(item, kind) {
+  if (typeof item?.id !== 'string' || !item.id.trim() || typeof item.name !== 'string' || !item.name.trim() ||
+    (item.artists != null && (!Array.isArray(item.artists) ||
+      item.artists.some(artist => typeof artist?.name !== 'string' || !artist.name.trim())))) invalidReply(kind)
+  return { id: item.id, name: item.name, artists: item.artists?.map(({ id, name }) => ({ id, name })) }
+}
+
+function artwork(images) {
+  const url = Array.isArray(images) && images.at(-1)?.url
+  return typeof url === 'string' ? [{ url }] : undefined
+}
+
 function projectTrack(track) {
-  if (!track?.id || typeof track.name !== 'string') invalidReply('track')
+  const credits = projectCredits(track, 'track')
+  if ((track.album?.name != null && typeof track.album.name !== 'string') ||
+    (track.duration_ms != null && (!Number.isFinite(track.duration_ms) || track.duration_ms <= 0)) ||
+    (track.is_playable != null && typeof track.is_playable !== 'boolean')) invalidReply('track')
   return {
-    id: track.id, uri: track.uri, name: track.name, duration_ms: track.duration_ms,
+    ...credits, uri: track.uri, duration_ms: track.duration_ms,
     is_playable: track.restrictions?.reason ? false : track.is_playable,
-    artists: track.artists?.map(artist => ({ id: artist.id, name: artist.name })),
-    album: { id: track.album?.id, name: track.album?.name,
-      images: track.album?.images?.slice(-1).map(image => ({ url: image.url })) },
+    album: { id: track.album?.id, name: track.album?.name, images: artwork(track.album?.images) },
     external_urls: { spotify: track.external_urls?.spotify },
     external_ids: track.external_ids?.isrc ? { isrc: track.external_ids.isrc } : undefined,
   }
@@ -69,7 +82,7 @@ export class SpotifyClient {
   constructor(store, fetchImpl = spotifyFetch, safetyOptions = {}) {
     this.store = store
     this.safety = new RequestSafety(store, safetyOptions)
-    this.fetch = (url, options) => this.safety.fetch(fetchImpl, url, options)
+    this.fetch = (url, options, beforeSend) => this.safety.fetch(fetchImpl, url, options, beforeSend)
   }
 
   beginRun({ deferCatalogPersistence = false } = {}) {
@@ -115,17 +128,20 @@ export class SpotifyClient {
       client_id: this.store.state.settings.spotifyClientId,
       code_verifier: oauth.verifier,
     })
-    const result = await this.#token(body)
+    const checkPending = (data = this.store.state) => {
+      if (data.spotify.oauth?.state !== state || data.settings.spotifyClientId !== body.get('client_id')) throw new Error('Spotify login changed')
+    }
+    const result = await this.#token(body, checkPending)
     if (!result.refresh_token) invalidReply('authorization')
     // Do not expose new credentials alongside an old account's destination
     // while /me is pending or if verification fails.
-    const response = await this.fetch(API_BASE + '/me', { headers: { authorization: 'Bearer ' + result.access_token } })
+    const response = await this.fetch(API_BASE + '/me', { headers: { authorization: 'Bearer ' + result.access_token } }, checkPending)
     const profile = await readResponse(response)
     if (!response.ok) throw Object.assign(new Error('Spotify profile verification failed'), { source: 'spotify', status: response.status })
     if (!profile?.id) invalidReply('profile')
     await this.store.update(data => {
-      if (data.spotify.oauth?.state !== state) throw new Error('Spotify login changed')
-      const owner = data.spotify.profile?.id || data.setupSpotifyUserId || data.installer?.spotifyUserId
+      checkPending(data)
+      const owner = data.spotify.profile?.id || data.setupSpotifyUserId || data.installer?.spotifyUserId || data.sync?.ownerId
       clearSpotifySession(data)
       if (owner && owner !== profile.id) data.sync = { history: [] }
       data.setupSpotifyUserId = profile.id
@@ -145,10 +161,10 @@ export class SpotifyClient {
     this.#catalog = new Map()
   }
 
-  async #token(body) {
+  async #token(body, beforeSend) {
     const response = await this.fetch(ACCOUNTS_BASE + '/api/token', {
       method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body,
-    })
+    }, beforeSend)
     const result = await readResponse(response)
     if (!response.ok) {
       const expired = result?.error === 'invalid_grant'
@@ -174,7 +190,9 @@ export class SpotifyClient {
     const current = data => data.spotify.refreshToken === refreshToken && data.settings.spotifyClientId === clientId
     const body = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken, client_id: clientId })
     try {
-      const result = await this.#token(body)
+      const result = await this.#token(body, () => {
+        if (!current(this.store.state)) throw new Error('Spotify login changed')
+      })
       await this.store.update(data => {
         if (!current(data)) throw new Error('Spotify login changed')
         data.spotify.accessToken = result.access_token
@@ -193,7 +211,8 @@ export class SpotifyClient {
 
   async request(path, options = {}, attempt = 0) {
     this.safety.check() // Check before token refresh; paused reads must not authorize first.
-    const session = ({ settings, spotify }) => [settings?.spotifyClientId, spotify.profile?.id, spotify.connectedAt]
+    const session = ({ settings, spotify, sync }) => [settings?.spotifyClientId, spotify.profile?.id, spotify.connectedAt,
+      sync?.playlistId, sync?.ownerId, settings?.neteaseCookie, settings?.timezone]
     const expected = session(this.store.state)
     const checkLogin = data => {
       if (!data.spotify.refreshToken || session(data).some((value, i) => value !== expected[i])) {
@@ -209,7 +228,7 @@ export class SpotifyClient {
         ...(options.body ? { 'content-type': 'application/json' } : {}),
         ...(options.headers || {}),
       },
-    })
+    }, () => checkLogin(this.store.state))
 
     checkLogin(this.store.state)
     if (response.status === 401 && attempt === 0) {
@@ -307,8 +326,7 @@ export class SpotifyClient {
       if (!takeQuery()) return []
       const params = new URLSearchParams({ q: query, type: 'album', limit: '10' })
       const found = await this.#cached(`/search?${params}`, result => items(result?.albums).map(album => ({
-        id: album.id, name: album.name, artists: album.artists?.map(a => ({ id: a.id, name: a.name })),
-        images: album.images?.slice(-1).map(image => ({ url: image.url })),
+        ...projectCredits(album, 'album'), images: artwork(album.images),
       })))
       albums = selectSourceAlbums(song, found)
       if (albums.length) break

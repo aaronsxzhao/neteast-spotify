@@ -20,6 +20,14 @@ function trackUri(track) {
   return /^spotify:track:[a-zA-Z0-9_-]+$/.test(track?.uri) && (!track.id || track.uri === 'spotify:track:' + track.id)
 }
 
+function validSource(song) {
+  const credits = song?.ar ?? song?.artists ?? []
+  const duration = song?.dt ?? song?.duration
+  return typeof song?.name === 'string' && song.name.trim() && Array.isArray(credits) &&
+    credits.every(artist => typeof artist?.name === 'string' && artist.name.trim()) &&
+    (duration == null || (Number.isFinite(duration) && duration > 0))
+}
+
 // Bind the cursor, ordered decisions and write acknowledgment together.
 // This detects torn/local edits. Cloud confidentiality and authentication
 // are independently provided by encrypted storage.
@@ -96,13 +104,16 @@ export class SyncService {
     const initialCheckpoint = sync.checkpoint
     let playlistId = initialDestination
     let playlistUrl = sync.playlistUrl
-    const checkDestination = () => {
-      const current = this.store.state
+    const checkAccount = current => {
       if (current.sync.playlistId !== playlistId || ownerOf(current) !== owner ||
         current.settings.spotifyClientId !== settings.spotifyClientId || !current.spotify.refreshToken ||
         current.settings.neteaseCookie !== settings.neteaseCookie || current.settings.timezone !== settings.timezone) {
         throw new Error('Sync account, timezone or destination changed. Start a fresh sync.')
       }
+    }
+    const checkDestination = () => {
+      const current = this.store.state
+      checkAccount(current)
       const now = new Date()
       const today = dateInTimezone(settings.timezone, now)
       // A timezone change between runs can leave a future-dated checkpoint.
@@ -132,8 +143,9 @@ export class SyncService {
     try {
       this.progress('netease-fetch')
       const songs = await this.getRecommendations(settings.neteaseCookie)
-      if (!Array.isArray(songs) || !songs.length || songs.some(song => typeof song?.name !== 'string' || !song.name.trim())) {
-        throw new Error('Invalid or empty NetEase recommendations')
+      if (!Array.isArray(songs) || !songs.length || !songs.every(validSource)) {
+        throw Object.assign(new Error('Invalid or empty NetEase recommendations'),
+          { source: 'netease', code: 'invalid-response', transient: true })
       }
       // If the fetch itself straddled midnight, the source day is ambiguous.
       if (dateInTimezone(settings.timezone) !== date) {
@@ -165,7 +177,8 @@ export class SyncService {
         const next = { signature: signatureFor(id), date, ...repair, completed,
           matches: [...matches], unmatched: [...unmatched], itemsWrittenFor }
         next.digest = seal(next)
-        await this.store.update(state => {
+        const record = state => {
+          checkAccount(state)
           if (destination) {
             state.sync.playlistId = id
             state.sync.playlistUrl = destination.external_urls?.spotify
@@ -173,7 +186,13 @@ export class SyncService {
           state.sync.ownerId = owner
           state.sync.checkpoint = next
           state.sync.searchCache = {}
-        })
+        }
+        // Only replayable, intermediate decisions may share the next durable
+        // request reservation. Never defer a destination or a write receipt.
+        if (completed > 0 && completed < songs.length && !destination && !itemsWrittenFor &&
+          this.store.stageProgress && this.spotify.safety?.store === this.store) {
+          await this.store.stageProgress(record)
+        } else await this.store.update(record)
       }
       if (!saved) await saveProgress()
       const previous = sync.lastSuccessfulRun
@@ -182,6 +201,7 @@ export class SyncService {
       const selected = new Set(repair.retrySourceIds)
 
       for (let index = saved?.completed || 0; index < songs.length; index++) {
+        checkAccount(this.store.state)
         this.progress('matching', { completedSongs: index, sourceCount: songs.length })
         const song = songs[index]
         const source = sources[index]
@@ -295,6 +315,7 @@ export class SyncService {
       checkDestination()
       this.progress('save-success')
       await this.store.update((data) => {
+        checkAccount(data)
         data.sync.playlistId = playlistId
         data.sync.playlistUrl = playlistUrl
         data.sync.lastSyncedDate = date
@@ -336,7 +357,9 @@ export class SyncService {
     if (!settings.scheduleEnabled) return false
     if (!settings.neteaseCookie || !spotify.refreshToken) return false
     const today = dateInTimezone(settings.timezone, date)
-    const attemptedRecently = Date.now() - Number(sync.lastScheduledAttemptAt || 0) < 60 * 60_000
+    const now = date.getTime()
+    if (spotify.retryAfterUntil > now || spotify.retryNotBefore > now) return false
+    const attemptedRecently = now - Number(sync.lastScheduledAttemptAt || 0) < 60 * 60_000
     return !attemptedRecently && sync.lastSyncedDate !== today && hourInTimezone(settings.timezone, date) >= settings.scheduleHour
   }
 }

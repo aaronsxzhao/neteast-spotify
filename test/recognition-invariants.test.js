@@ -26,6 +26,8 @@ for (const file of fixtures) test(file + ' retains every confirmed ID and reject
       { artists: [{ name: candidate.artists[0].name + ' Tribute' }] },
       { name: candidate.name + ' Part XII' },
       { name: candidate.name + ' (No Vocals)' },
+      { name: candidate.name + ' - Live Part 200' },
+      { album: { name: 'Karaoke - Backing Tracks' } },
       { is_playable: true, restrictions: { reason: 'market' } },
     ].map((patch, i) => ({ ...candidate, ...patch, id: 'rival-' + i }))
     assert.equal(choose(source, [candidate])?.candidate.id, candidate.id, source.name)
@@ -65,8 +67,54 @@ test('all permutations of overlapping credit sets admit a complete matching, but
 
 test('alternate fallback cannot break a tie between distinct artist IDs', async () => {
   const rivals = ['A', 'B'].map(id => ({ ...hit, id, artists: [{ ...source.ar[0], id }] }))
-  for (const candidates of [rivals, rivals.toReversed()]) {
-    assert.equal(await findTrackMatch(source, async () => candidates, {}, { allowAlternateVersions: true }), null)
+  for (const suffix of ['', ' - Live']) {
+    const pool = rivals.map((item, i) => ({ ...item, name: item.name + suffix, album: i ? { name: 'Other' } : source.al }))
+    for (const candidates of [pool, pool.toReversed()]) {
+      assert.equal(choose(source, candidates), null)
+      assert.equal(await findTrackMatch(source, async () => candidates, {}, { allowAlternateVersions: true }), null)
+    }
+  }
+})
+
+test('localization preserves featured artists and does not license substitutions', async () => {
+  const { source: song, candidate } = JSON.parse(readFileSync(new URL('november08-confirmed.json', folder)))
+    .find(row => row.source.id === 2022402988)
+  const result = await findTrackMatch(song, async () => [candidate])
+  assert.equal(result.candidate.id, candidate.id)
+  assert.equal(result.searchDiagnostics.identityReviewRequired, false)
+  const guests = names => names.map(name => ({ name }))
+  assert.equal(choose(song, [{ ...candidate, artists: guests(['haruno', 'Jane']) }]), null)
+  const band = { ...source, ar: guests(['Singer', 'Alice', 'Frank']) }
+  assert.equal(choose(band, [{ ...hit, artists: guests(['Singer', 'Alice', 'Alex']) }]), null)
+  assert.ok(choose(band, [{ ...hit, artists: guests(['Singer', 'Frank', 'Alice']) }]))
+})
+
+test('invalid durations and playback flags cannot become an alternate version', () => {
+  for (const patch of [{ duration_ms: -1 }, { duration_ms: NaN }, { artists: [null] }, { is_playable: 'false' }]) {
+    assert.equal(choose(source, [{ ...hit, ...patch }]), null)
+  }
+  const numbered = n => ({ ...source, name: source.name + ' Part ' + n })
+  const target = n => ({ ...hit, name: source.name + ' Pt. ' + n })
+  assert.ok(choose(numbered('200'), [target('200')]))
+  assert.equal(choose(numbered('9007199254740992'), [target('9007199254740993')]), null)
+})
+
+test('all 25 two-read availability transitions preserve denials until an explicit grant', async () => {
+  // A 15s gap avoids the early return for an exact hit.
+  const item = { ...hit, duration_ms: source.dt + 15000 }
+  const events = [item, { ...item, is_playable: true }, { ...item, is_playable: false },
+    { id: item.id, is_playable: false }, { ...item, is_playable: true, restrictions: { reason: 'market' } }]
+  for (const first of events) for (const second of events) {
+    const sequence = [first, second]
+    let denied = false
+    for (const e of sequence) {
+      if (e.restrictions?.reason || e.is_playable === false) denied = true
+      else if (e.is_playable === true) denied = false
+    }
+    const result = await findTrackMatch({ ...source, tns: ['Other', 'Third'] }, async () => [sequence.shift()],
+      {}, { maxQueries: 2 })
+    assert.equal(sequence.length, 0)
+    assert.equal(Boolean(result), !denied)
   }
 })
 
@@ -99,6 +147,37 @@ test('bounded traversal exhaustively respects every budget and first-hit positio
     assert.equal(new Set(trace).size, trace.length)
     if (match) assert.ok(at <= calls)
   }
+})
+
+test('strict pruning and full online scoring agree on both sides of every duration boundary', async () => {
+  const song = { ...source, ar: [{ name: '歌手' }] }
+  for (const gap of [0, 250, 251, 2500, 2501, 8000, 8001, 18000, 18001, null]) {
+    for (const name of [song.name, 'A Night Like This Tomorrow', 'Unknown']) {
+      for (const singer of ['歌手', '别的歌手', 'Singer']) {
+        const item = { ...hit, name, artists: [{ name: singer }], duration_ms: gap == null ? undefined : song.dt + gap }
+        const full = await findTrackMatch(song, async () => [item], {}, { maxQueries: 1 })
+        const fast = pickBestMatch(song, [item])
+        assert.equal(fast?.candidate.id, full?.candidate.id)
+        assert.equal(fast?.score, full?.score)
+      }
+    }
+  }
+})
+
+test('an inferred release still checks the unfiltered title before deciding', async () => {
+  const song = { ...source, ar: [{ name: '新歌手' }] }
+  const release = { ...hit, is_playable: true }
+  const queries = []
+  const first = await findTrackMatch(song, async q => {
+    queries.push(q)
+    return [release]
+  })
+  assert.equal(first.searchDiagnostics.identityReviewRequired, true)
+  assert.equal(queries.length, 2)
+  assert.match(queries[0], /artist:/)
+  assert.doesNotMatch(queries[1], /artist:/)
+  const rival = { ...release, id: 'rival', artists: [{ name: 'Another Singer' }] }
+  assert.equal(await findTrackMatch(song, async q => q.includes('artist:') ? [release] : [release, rival]), null)
 })
 
 test('leading edition words may be the actual song title', async () => {

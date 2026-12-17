@@ -221,31 +221,32 @@ export class CloudStore {
     return this.state
   }
 
+  // Stage only replayable read progress. The next request reservation or
+  // explicit update flushes everything in queue order before any network I/O.
+  stageProgress(mutator) {
+    this.queue = this.queue.then(() => mutator(this.state))
+    return this.queue
+  }
+
   update(mutator) {
-    this.queue = this.queue.then(async () => {
-      await mutator(this.state)
+    return this.stageProgress(async state => {
+      await mutator(state)
       // Serialize mutations with their snapshots, including token rotation.
       await this.persist()
       return this.state
     })
-    return this.queue
   }
 
   stageCatalogResult(key, value) {
-    // The next reservation, completed song, or handled failure persists this
+    // The next reservation, final decision, or handled failure persists this
     // together with its state. Abrupt termination can replay the last query.
-    this.queue = this.queue.then(() => {
-      if (this.state.sync.checkpoint) {
-        this.state.sync.searchCache ||= {}
-        this.state.sync.searchCache[key] = value
-      }
+    return this.stageProgress(({ sync }) => {
+      if (sync.checkpoint) (sync.searchCache ??= {})[key] = value
     })
-    return this.queue
   }
 
   save() {
-    this.queue = this.queue.then(() => this.persist())
-    return this.queue
+    return this.stageProgress(() => this.persist())
   }
 
   async persist() {
