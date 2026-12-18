@@ -482,6 +482,7 @@ function withoutSaleNote(title) {
 function titleMetadata(song) {
   return metadataNames(song).filter(value => value === song.name ||
     (!LANGUAGE_LABEL.test(value.normalize('NFKC').trim()) &&
+      !/^(?:TV\s*)?アニメ\s*(?:「[^」]+」|『[^』]+』)\s*(?:OP|ED)\s*\d+\s*テーマ$/iu.test(value.normalize('NFKC').trim()) &&
       !/(?:主题曲|主題曲|片头曲|片尾曲|插曲|OPテーマ|EDテーマ|主題歌|限定パッケージ|iTunes\s+Store|ボーナストラック|bonus\s+track|exclusive\s+release|概念[创創]作集.*作品)/iu.test(value) &&
       !/^(?:[男女](?:声|聲|生)版|伴奏(?:版)?|现场版|現場版|原唱版|翻唱版|inst\.?|instrumental|karaoke|live(?:\s+version)?|remaster(?:ed)?(?:\s+\d{4})?)$/iu.test(value.trim())))
     .map(withoutSaleNote)
@@ -641,10 +642,28 @@ function corroboratedSoundtrackVocalist(song, candidate, sourceNames, manual) {
   }).length === 1
 }
 
+// The connector must be the only spelling change on the same recording.
+// Expanding "and" in artistKey or in roster() would also alias solo credits.
+function sameBandConjunction(song, candidate, left, right) {
+  if (candidate.is_playable !== true || candidate.restrictions?.reason) return false
+  const literal = value => String(value || '').normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ')
+  const a = literal(left), b = literal(right)
+  if (a.includes(' & ') === b.includes(' & ')) return false
+  const [symbol, spelled] = a.includes(' & ') ? [a, b] : [b, a]
+  const parts = symbol.split(' & ')
+  return parts.length === 2 && parts.every(part => /^[a-z]{2,}(?: [a-z]+)*$/.test(part) && !/\band\b/.test(part)) &&
+    parts.join(' and ') === spelled && literal(song.name) === literal(candidate.name) &&
+    Boolean(literal(songAlbum(song))) && literal(songAlbum(song)) === literal(candidate.album?.name)
+}
+
 function corroboratedCredit(song, candidate, { title, album, difference, manual }) {
   if (title < 0.98 || album < 0.98 || difference > 2500) return null
   const reviewed = manual && VERIFIED_ROSTERS.get(String(song.id))
   const sourceCredits = songArtists(song)
+  if (difference <= 250 && title === 1 && album === 1 && (song.ar || song.artists)?.length === 1 &&
+    candidate.artists.length === 1 && sameBandConjunction(song, candidate, sourceCredits[0], candidate.artists[0].name)) {
+    return 'corroborated-band-conjunction'
+  }
   const targetRoster = (candidate.artists || []).map(a => artistKey(a.name)).sort()
   // A reviewed composer-first source can name the performers only on the
   // target. Require the entire source roster and literal featured cast title;
@@ -1468,8 +1487,11 @@ function rankAlternates(song, candidates, manual, artistManual, evaluate, record
   if (alternateId) {
     const candidate = candidates.find(item => item?.id === alternateId)
     const match = playable(candidate) && evaluate(candidate)
+    // An independently verified edition has its own exact duration. Only the
+    // difference from the single is optional, never its fingerprint or kind.
     if (match?.identityEvidence === 'reviewed-alternate-fingerprint' &&
-      match.rejectionReasons.length === 1 && match.rejectionReasons[0] === 'alternate-release') {
+      match.rejectionReasons.includes('alternate-release') &&
+      match.rejectionReasons.every(reason => reason === 'alternate-release' || reason === 'duration')) {
       return { candidate, ...match, eligible: true, alternateVersion: true, searchStage: 'alternate-version',
         substitutionReasons: match.rejectionReasons }
     }

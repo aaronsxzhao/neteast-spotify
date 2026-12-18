@@ -115,6 +115,13 @@ const recordings = [
     evidence: "https://www.hoshinogen.com/works/detail/?id=25",
     verifiedAt: "2026-12-17T10:39:05.281Z",
     alternate: { id: "4nmjL1mUKOAfAbo9QG9tSE", album: "POP VIRUS", durationMs: 251266, evidence: "https://www.hoshinogen.com/works/detail/?id=8", verifiedAt: "2026-12-17T10:39:13.302Z" },
+  },
+  {
+    source: { id: 1320247722, name: "Osaka Lover", artists: ["DREAMS COME TRUE"], album: "Osaka Lover", durationMs: 266611 },
+    target: { id: "2WpgKrUoWaZHQLTgT6aZBF", name: "大阪LOVER", artists: ["DREAMS COME TRUE"], primaryArtistId: "2mJOGcLR3aCHkM1uAF93or", album: "大阪LOVER", durationMs: 266560 },
+    evidence: "https://dreamscometrue.com/musics/14599",
+    verifiedAt: "2026-12-18T10:42:14.676Z",
+    alternate: { id: "37J6Em3DXPaVOtqOTdL9rC", name: "大阪LOVER - ALBUM EDITION", album: "AND I LOVE YOU", durationMs: 293026, evidence: "https://dreamscometrue.com/musics/14548", verifiedAt: "2026-12-18T10:42:22.700Z" },
   }
 ]
 const bySource = new Map(recordings.map(row => [String(row.source.id), row]))
@@ -133,13 +140,13 @@ export function reviewedCandidate(song, candidate) {
   const row = reviewedRecording(song)
   if (!row || !candidate.id) return null
   const { target, alternate } = row
-  // An album counterpart shares the exact title, ordered credits and artist ID.
-  // Its recording ID, album and duration must be independently verified.
+  // An album counterpart shares the ordered credits and artist ID. If its
+  // title includes an edition suffix, match that reviewed title verbatim.
   const edition = candidate.id === target.id ? target : alternate
   if (!edition || candidate.id !== edition.id || (edition === alternate && !target.primaryArtistId)) return null
   if (target.primaryArtistId && (candidate.artists?.[0]?.id !== target.primaryArtistId ||
     candidate.is_playable !== true || candidate.restrictions?.reason)) return null
-  return clean(candidate.name) === clean(target.name) &&
+  return clean(candidate.name) === clean(edition.name ?? target.name) &&
     roster((candidate.artists || []).map(a => a.name)) === roster(target.artists) &&
     clean(candidate.album?.name) === clean(edition.album) && Number(candidate.duration_ms) === edition.durationMs ? row : null
 }
