@@ -81,11 +81,12 @@ async function body(request) {
 
 function dashboardRun(run) {
   if (!run) return run
+  const visibleTrack = ({ name, url, artists, album }) => ({ name, url, artists, album })
   const { ok, date, finishedAt, error, matchedCount, sourceCount, matches, unmatched } = run
-  return { ok, date, finishedAt, error, matchedCount, sourceCount,
-    matches: matches?.map(({ source, spotify, score, alternateVersion }) => ({
+  return { ok, date, finishedAt, error, matchedCount, sourceCount, playlistItemCount: run.playlistItemCount,
+    matches: matches?.map(({ source, spotify, additionalTracks, score, alternateVersion }) => ({
       source: { name: source.name }, score, alternateVersion,
-      spotify: { name: spotify.name, url: spotify.url, artists: spotify.artists, album: spotify.album },
+      spotify: visibleTrack(spotify), additionalTracks: additionalTracks?.map(visibleTrack),
     })),
     unmatched: unmatched?.map(({ name, artists }) => ({ name, artists })),
   }

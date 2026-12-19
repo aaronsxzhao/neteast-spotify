@@ -1,6 +1,7 @@
 import { getDailyRecommendations } from './netease.js'
 import { findTrackMatch, sourceSongView, knownTrackIds, pickBestMatch, pickAlternateVersion } from './matcher.js'
 import { cachedTrackIds, saveTrackHints } from './match-cache.js'
+import { reviewedSequence } from './reviewed-recordings.js'
 import { createHash } from 'node:crypto'
 import { dateInTimezone, hourInTimezone, resolvePlaylistName } from './config.js'
 
@@ -18,6 +19,16 @@ function sameSource(left, right) {
 
 function trackUri(track) {
   return /^spotify:track:[a-zA-Z0-9_-]+$/.test(track?.uri) && (!track.id || track.uri === 'spotify:track:' + track.id)
+}
+
+function trackSummary(track) {
+  if (!trackUri(track)) throw new Error('Invalid Spotify track URI')
+  return {
+    id: track.id, uri: track.uri, name: track.name,
+    artists: (track.artists || []).map(artist => artist.name),
+    url: track.external_urls?.spotify, image: track.album?.images?.at(-1)?.url,
+    album: track.album?.name, durationMs: track.duration_ms,
+  }
 }
 
 function validSource(song) {
@@ -41,7 +52,9 @@ function resumable(saved, signature, songs, sources, legacySignature) {
     !Array.isArray(saved.matches) || !Array.isArray(saved.unmatched) ||
     saved.completed !== saved.matches.length + saved.unmatched.length ||
     (saved.itemsWrittenFor && saved.completed !== songs.length) ||
-    !saved.matches.every(match => trackUri(match?.spotify))) return false
+    !saved.matches.every(match => trackUri(match?.spotify) && (match.additionalTracks === undefined ||
+      (Array.isArray(match.additionalTracks) && match.additionalTracks.length === 1 &&
+        match.searchStage === 'reviewed-parts' && match.additionalTracks.every(trackUri))))) return false
   if (saved.signature === signature) return saved.digest === seal(saved)
   // v2 had no decision checksum. Validate each source against the prefix and
   // re-score the available evidence before reusing a legacy cloud checkpoint.
@@ -56,8 +69,10 @@ function resumable(saved, signature, songs, sources, legacySignature) {
   return true
 }
 
-function reusableMatch(song, { spotify, alternateVersion }) {
-  if (!trackUri(spotify)) return false
+function reusableMatch(song, { spotify, alternateVersion, additionalTracks }) {
+  // A single stored URI never proves a complete sequence. Recheck both
+  // components for a new repair. Sealed checkpoints resume as a unit.
+  if (!trackUri(spotify) || additionalTracks || reviewedSequence(song)) return false
   // Older reports may have only a URI. Reports with metadata must still pass
   // the current rules, so repairing other tracks cannot preserve an old false match.
   if (!spotify.name || !spotify.artists?.length) return true
@@ -233,19 +248,11 @@ export class SyncService {
         })
 
         if (match) {
-          if (!trackUri(match.candidate)) throw new Error('Invalid Spotify track URI')
+          const [spotify, ...additionalTracks] = (match.components || [match.candidate]).map(trackSummary)
           matches.push({
             source,
-            spotify: {
-              id: match.candidate.id,
-              uri: match.candidate.uri,
-              name: match.candidate.name,
-              artists: (match.candidate.artists || []).map((artist) => artist.name),
-              url: match.candidate.external_urls?.spotify,
-              image: match.candidate.album?.images?.at(-1)?.url,
-              album: match.candidate.album?.name,
-              durationMs: match.candidate.duration_ms,
-            },
+            spotify,
+            ...(additionalTracks.length && { additionalTracks }),
             score: match.score,
             searchStage: match.searchStage,
             searchDiagnostics: match.searchDiagnostics,
@@ -265,6 +272,14 @@ export class SyncService {
         throw new Error('No confident matches; keeping the existing playlist')
       }
 
+      const uris = [], joined = new Set()
+      for (const match of matches) {
+        uris.push(match.spotify.uri)
+        for (const track of match.additionalTracks || []) {
+          joined.add(uris.length)
+          uris.push(track.uri)
+        }
+      }
       const createDestination = async () => {
         checkDestination()
         const playlist = await this.spotify.createPlaylist(resolvePlaylistName(settings.playlistName), settings.playlistPublic)
@@ -277,14 +292,13 @@ export class SyncService {
       checkDestination()
       if (saved?.itemsWrittenFor !== playlistId) {
         this.progress('playlist-write', { matchedCount: matches.length, unmatchedCount: unmatched.length })
-        const uris = matches.map(match => match.spotify.uri)
         try {
-          await this.spotify.replacePlaylist(playlistId, uris)
+          await this.spotify.replacePlaylist(playlistId, uris, joined)
         } catch (error) {
           if (error.status !== 404 || requireExistingPlaylist || !initialDestination || error.operation === 'authorization') throw error
           await createDestination()
           checkDestination()
-          await this.spotify.replacePlaylist(playlistId, uris)
+          await this.spotify.replacePlaylist(playlistId, uris, joined)
         }
         await saveProgress(playlistId)
       }
@@ -305,6 +319,7 @@ export class SyncService {
         finishedAt: new Date().toISOString(),
         sourceCount: songs.length,
         matchedCount: matches.length,
+        playlistItemCount: uris.length,
         unmatchedCount: unmatched.length,
         alternateVersionCount,
         matches,

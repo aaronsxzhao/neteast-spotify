@@ -98,7 +98,8 @@ function renderRun(run) {
   }
   elements.empty.classList.add('hidden')
   elements.results.classList.remove('hidden')
-  elements.resultSummary.textContent = `${run.matchedCount} of ${run.sourceCount} NetEase tracks matched on Spotify · playlist order preserved`
+  const itemCount = run.playlistItemCount > run.matchedCount ? ` · ${run.playlistItemCount} Spotify items` : ''
+  elements.resultSummary.textContent = `${run.matchedCount} of ${run.sourceCount} NetEase tracks matched on Spotify${itemCount} · playlist order preserved`
   const rows = document.createDocumentFragment()
   for (const [index, match] of (run.matches || []).entries()) {
     const row = document.createElement('div')
@@ -108,21 +109,24 @@ function renderRun(run) {
     number.textContent = String(index + 1).padStart(2, '0')
     const title = document.createElement('div')
     title.className = 'track-title'
-    const link = document.createElement('a')
-    link.href = match.spotify.url || '#'
-    link.target = '_blank'
-    link.rel = 'noreferrer'
-    link.textContent = match.spotify.name
-    const artist = document.createElement('small')
-    artist.textContent = ` · ${match.spotify.artists.join(', ')}`
-    link.append(artist)
-    title.append(link)
+    for (const track of [match.spotify, ...(match.additionalTracks || [])]) {
+      if (title.childNodes.length) title.append(document.createElement('br'))
+      const link = document.createElement('a')
+      link.href = track.url || '#'
+      link.target = '_blank'
+      link.rel = 'noreferrer'
+      link.textContent = track.name
+      const artist = document.createElement('small')
+      artist.textContent = ` · ${track.artists.join(', ')}`
+      link.append(artist)
+      title.append(link)
+    }
     const source = document.createElement('span')
     source.className = 'track-source'
     source.textContent = `from ${match.source.name}`
     const score = document.createElement('span')
     score.className = 'track-score'
-    score.textContent = match.alternateVersion ? '替代版本' : `${Math.round(match.score * 100)}%`
+    score.textContent = match.additionalTracks?.length ? '分轨' : match.alternateVersion ? '替代版本' : `${Math.round(match.score * 100)}%`
     if (match.alternateVersion) score.title = `同一歌手、同一首歌的替代版本 · ${match.spotify.album || ''}`
     row.append(number, title, source, score)
     rows.append(row)
@@ -312,7 +316,7 @@ elements.syncButton.addEventListener('click', async () => {
     const run = await api('/api/sync', { method: 'POST' })
     renderRun(run)
     render(await api('/api/status?view=dashboard'), false)
-    showToast(`Playlist updated with ${run.matchedCount} tracks`)
+    showToast(`Playlist updated with ${run.playlistItemCount ?? run.matchedCount} tracks`)
   } catch (error) {
     showToast(error.message, true)
   } finally {

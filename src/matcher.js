@@ -1,4 +1,4 @@
-import { reviewedRecording, reviewedCandidate } from './reviewed-recordings.js'
+import { reviewedRecording, reviewedCandidate, reviewedSequence, matchesSequencePart } from './reviewed-recordings.js'
 import OpenCC from 'opencc-js'
 
 const toSimplified = OpenCC.Converter({ from: 'hk', to: 'cn' })
@@ -197,6 +197,8 @@ const DIFFERENT_RECORDINGS = new Map([
 ])
 
 const ARTIST_ALIASES = new Map([
+  ['堀内孝雄', ['Takao Horiuchi']],
+  ['森恵', ['Megumi Mori']],
   ['長渕剛', ['Tsuyoshi Nagabuchi']],
   ['槇原敬之', ['Noriyuki Makihara']],
   ['早見優', ['Yu Hayami']],
@@ -484,6 +486,7 @@ function withoutSaleNote(title) {
 function titleMetadata(song) {
   return metadataNames(song).filter(value => value === song.name ||
     (!LANGUAGE_LABEL.test(value.normalize('NFKC').trim()) &&
+      !/^[^《「“"]{1,80}(?:《[^》]+》|「[^」]+」|“[^”]+”|"[^"]+")\s*原曲$/u.test(value.trim()) &&
       !/^(?:TV\s*)?アニメ\s*(?:「[^」]+」|『[^』]+』)\s*(?:OP|ED)\s*\d+\s*テーマ$/iu.test(value.normalize('NFKC').trim()) &&
       !/(?:主题曲|主題曲|片头曲|片尾曲|插曲|OPテーマ|EDテーマ|主題歌|限定パッケージ|iTunes\s+Store|ボーナストラック|bonus\s+track|exclusive\s+release|概念[创創]作集.*作品)/iu.test(value) &&
       !/^(?:[男女](?:声|聲|生)版|伴奏(?:版)?|现场版|現場版|原唱版|翻唱版|inst\.?|instrumental|karaoke|live(?:\s+version)?|remaster(?:ed)?(?:\s+\d{4})?)$/iu.test(value.trim())))
@@ -1355,7 +1358,15 @@ function evidence(context, candidate, strictOnly = false) {
   // Composer-first catalog listings can put the actual performer second.
   // A bare title and first credit alone do not establish a solo performance
   // when the release, duration and roster all disagree.
-  const unconfirmedPerformer = !durationCompatible && primaryMatch && !identityEvidence &&
+  // Even similar timings occur on instrumental covers credited composer
+  // first. An album named for the other performer supplies contrary evidence.
+  const guestRelease = primaryMatch && sourceCredits.length === 1 && difference > 2500 &&
+    targetGuests.some(name => {
+      const credit = normalize(name)
+      const release = normalize(candidate.album?.name)
+      return credit.length >= 3 && (release === credit || release.startsWith(credit + ' '))
+    })
+  const unconfirmedPerformer = (!durationCompatible || guestRelease) && primaryMatch && !identityEvidence &&
     sourceCredits.length === 1 && targetGuests.length > 0 && !completeRoster &&
     album < 0.75 && songAlbum(song) && candidate.album?.name &&
     [song.name, candidate.name].every(name => compositionTitle(name) === String(name).normalize('NFKC').trim())
@@ -1564,7 +1575,7 @@ function rankAlternates(song, candidates, manual, artistManual, evaluate, record
 }
 
 export const MAX_SONG_CATALOG_QUERIES = 18
-const STAGE_QUERY_LIMITS = { 'known-track': 1, metadata: 3, 'title-only': 2, 'free-text': 2, album: 1, 'album-traversal': 3, 'manual-alias': 4, 'second-pass': 3, 'budget-recovery': MAX_SONG_CATALOG_QUERIES }
+const STAGE_QUERY_LIMITS = { 'known-track': 1, 'reviewed-parts': 2, metadata: 3, 'title-only': 2, 'free-text': 2, album: 1, 'album-traversal': 3, 'manual-alias': 4, 'second-pass': 3, 'budget-recovery': MAX_SONG_CATALOG_QUERIES }
 
 // A translated title AND performer can score below unrelated covers. If
 // both catalogs use the track title as the release name, retain the lead
@@ -1701,7 +1712,7 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
     // identity distinguishable from an exact artist or a reviewed credit.
     if (match.crossLanguage && !match.primaryMatch) identityReviewRequired = true
     const usage = { queryCount: searched.size, catalogQueryCount, albumQueryCount: stageCounts['album-traversal'] || 0,
-      knownTrackQueryCount: stageCounts['known-track'] || 0, knownTrackStatus,
+      knownTrackQueryCount: stageCounts['known-track'] || stageCounts['reviewed-parts'] || 0, knownTrackStatus,
       queryBudget: limit, queryLimitsApplied, identityReviewRequired, stageQueryCounts: { ...stageCounts }, stoppedStages: [...stoppedStages], queryTrace: [...queryTrace] }
     if (diagnostics) Object.assign(diagnostics, usage)
     return { ...match, searchDiagnostics: usage }
@@ -1748,6 +1759,35 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
     repeated = changed ? 0 : repeated + 1
     queryTrace.push({ stage: traceStage, query, newEvidence: changed })
     return changed
+  }
+  const sequence = reviewedSequence(song)
+  if (sequence) {
+    // Each direct read is charged separately. Keep the components out of
+    // single-track ranking, including alternate-version and cache paths.
+    const components = []
+    if (!findKnownTracks || limit < sequence.parts.length) {
+      queryLimitsApplied = limit < sequence.parts.length
+      knownTrackStatus = queryLimitsApplied ? 'budget-deferred' : 'not-checked'
+    } else {
+      for (const [index, part] of sequence.parts.entries()) {
+        const tracks = await findKnownTracks(song, { ids: [part.id], takeQuery: () => takeQuery('reviewed-parts') })
+        if (tracks.length !== 1 || !matchesSequencePart(sequence, index, tracks[0])) {
+          knownTrackStatus = !tracks.length ? 'not-found' :
+            tracks[0]?.catalogAvailability === 'unknown' || tracks[0]?.is_playable == null ? 'availability-unknown' :
+              !playable(tracks[0]) ? 'unplayable' : 'fingerprint-mismatch'
+          break
+        }
+        components.push(tracks[0])
+      }
+    }
+    if (components.length === sequence.parts.length) {
+      knownTrackStatus = 'returned'
+      return finish({ candidate: components[0], components, score: 1, searchStage: 'reviewed-parts' })
+    }
+    finish({})
+    if (diagnostics) Object.assign(diagnostics, { reviewRequired: true, reason: 'incomplete-sequence',
+      reviewReasons: ['incomplete-sequence'], verifiedParts: components.length, requiredParts: sequence.parts.length })
+    return null
   }
   if (findKnownTracks && knownIds.length) {
     const items = await findKnownTracks(song, { ids: knownIds, takeQuery: () => takeQuery('known-track') })

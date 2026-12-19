@@ -12,6 +12,10 @@ After every miss has a documented conclusion, implement only supported fixes as 
 
 Report actual imported count separately from candidate recovery or offline test coverage. Include every unresolved song and the checked scope. The evening review never dispatches a sync. Preserve the playlist title, visibility and cover.
 
+Break down the outstanding count by evidence. Separate unexamined sources, searched sources with no verified recording, identity conflicts, and verified releases with account restrictions. A restricted excerpt does not establish a restriction on a full recording. Preserve the excerpt as a lead and keep the full recording open. Identify which checks used saved availability and which were fresh. Use ISRC, disc and track numbers when supplied, without inferring the track position from a search ranking.
+
+For a reviewed split release, count one source match only when both adjacent tracks pass the checks in order. Compare playlist length to `playlistItemCount` (or `matchedCount` on older reports). Include `additionalTracks` when comparing Spotify IDs. A verified playable pair with a successful offline replay is a recovery, never an import until a successful write report confirms it.
+
 ## Morning catch-up for the owner
 
 The local Codex check is independent of GitHub's scheduled event. It checks at 07:12, 08:12, 09:12, 10:12 and 11:12 Beijing time. It can submit at most one date-bound workflow dispatch per day. Only the morning check may use this fallback. The 18:30 review stays read-only for Spotify.

@@ -2,6 +2,22 @@
 // from score alone: each row requires an independently checked recording.
 const recordings = [
   {
+    source: { id: 22671888, name: "HEARTでふりむいて", artists: ["和田加奈子"], album: "DESSERTに星くずのゼリーを", durationMs: 243093 },
+    target: { id: "7uovKpetIbsLiJi0yJ4Psd", name: "Heart de Furimuite", artists: ["Kanako Wada"],
+      artistIds: ["1YincourPAP98F71R1rglp"], album: "Dessert ni Hoshikuzu no Zerry wo", albumId: "0Dlkz2fuppWlSrRuwUSJXI", durationMs: 243760 },
+    evidence: "docs/catalog-review-2026-11-24.md",
+    verifiedAt: "2026-12-18T10:36:41.408Z",
+  },
+  {
+    // The album composer is credited on the source. Only this soundtrack
+    // track is verified with the performer as the sole track credit.
+    source: { id: 2788529, name: "Loving Strangers", artists: ["Jocelyn Pook", "Russian Red"], album: "Habitación En Roma", durationMs: 239000 },
+    target: { id: "5quSebVkMjqDdc7JwPGgQV", name: "Loving Strangers", artists: ["Russian Red"],
+      artistIds: ["47wB3vlOd130dM3k5fADQw"], album: "Habitación En Roma", albumId: "7B63OUx67Z3AeNh6DWg0Xu", durationMs: 239080 },
+    evidence: "docs/catalog-review-2026-12-08.md",
+    verifiedAt: "2026-12-19T10:56:12.609Z",
+  },
+  {
     source: { id: 32069683, name: "ちょっと待ってよ", artists: ["never young beach"], album: "YASHINOKI HOUSE", durationMs: 203640 },
     target: { id: "42gokOGxxInN6n43Xekxqk", name: "Chotto Matteyo", artists: ["never young beach"], album: "YASHINOKI HOUSE", durationMs: 203626 },
     evidence: "https://music.apple.com/sg/song/988345548",
@@ -136,13 +152,55 @@ const bySource = new Map(recordings.map(row => [String(row.source.id), row]))
 if (bySource.size !== recordings.length) throw new Error('Duplicate reviewed NetEase source ID')
 const clean = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim()
 const roster = artists => JSON.stringify(artists.map(clean))
+function sameSource(song, source) {
+  return clean(song.name) === clean(source.name) && Number(song.dt || song.duration) === source.durationMs &&
+    clean(song.al?.name || song.album?.name) === clean(source.album) &&
+    roster((song.ar || song.artists || []).map(a => a.name)) === roster(source.artists)
+}
 export function reviewedRecording(song) {
   const row = bySource.get(String(song.id))
-  if (!row) return
-  const { source } = row
-  if (clean(song.name) === clean(source.name) && Number(song.dt || song.duration) === source.durationMs &&
-    clean(song.al?.name || song.album?.name) === clean(source.album) &&
-    roster((song.ar || song.artists || []).map(a => a.name)) === roster(source.artists)) return row
+  if (row && sameSource(song, row.source)) return row
+}
+
+// A slash is also used in translations, band names and medleys. Only expand
+// reviewed sources with independent evidence of the complete release order.
+const sequences = [{
+  source: { id: 5057823, name: "Jack Rabbit Slim's Twist Contest / You Never Can Tell",
+    artists: ["Jerome Patrick Hoban", "Uma Thurman", "Chuck Berry"], album: "Pulp Fiction", durationMs: 192666 },
+  album: { id: "2Rosrqy5gnHaKLrh2ctnVq", name: "Pulp Fiction (Music From The Motion Picture)" },
+  disc: 1, firstTrack: 11,
+  parts: [
+    { id: "1FaU01TqZoXyaaUtB04Ms1", name: "Jack Rabbit Slims Twist Contest", durationMs: 32253,
+      artists: [{ id: "0VKYMZwdVIzv4WUlEk1VdR", name: "Jerome Patrick Hoban" }] },
+    { id: "7p6ZGUXjUe0ctAu5RNnghu", name: "You Never Can Tell", durationMs: 161453,
+      artists: [{ id: "293zczrfYafIItmnmM3coR", name: "Chuck Berry" }] },
+  ],
+  evidence: "docs/catalog-review-2026-11-13.md",
+  verifiedAt: "2026-12-19",
+}]
+const sequenceBySource = new Map()
+for (const sequence of sequences) {
+  const key = String(sequence.source.id)
+  const { parts } = sequence
+  if (bySource.has(key) || sequenceBySource.has(key) || parts.length !== 2 || parts[0].id === parts[1].id) {
+    throw new Error('Invalid reviewed track sequence')
+  }
+  sequenceBySource.set(key, sequence)
+}
+export function reviewedSequence(song) {
+  const row = sequenceBySource.get(String(song.id))
+  if (row && sameSource(song, row.source)) return row
+}
+
+export function matchesSequencePart(sequence, index, track) {
+  const part = sequence.parts[index]
+  return Boolean(part && track?.id === part.id && track.is_playable === true && !track.restrictions?.reason &&
+    (track.disc_number == null || track.disc_number === sequence.disc) &&
+    (track.track_number == null || track.track_number === sequence.firstTrack + index) &&
+    track.album?.id === sequence.album.id && clean(track.album.name) === clean(sequence.album.name) &&
+    clean(track.name) === clean(part.name) && track.duration_ms === part.durationMs &&
+    track.artists?.length === part.artists.length && part.artists.every((a, i) =>
+      a.id === track.artists[i]?.id && clean(a.name) === clean(track.artists[i]?.name)))
 }
 export function reviewedCandidate(song, candidate) {
   const row = reviewedRecording(song)

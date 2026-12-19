@@ -9,7 +9,13 @@ export function reviewJobKey(job) {
   return createHash('sha256').update(JSON.stringify([job.type, job.type === 'search' ? job.query : job.id])).digest('hex')
 }
 function trackMetadata(t) {
+  // Retain release evidence for later checks without saving arbitrary
+  // external IDs or inferring an album position from search result order.
+  const isrc = t.external_ids?.isrc
   return { id: t.id, name: t.name, duration_ms: t.duration_ms, is_playable: t.restrictions?.reason ? false : t.is_playable,
+    ...(typeof isrc === 'string' && /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(isrc) && { external_ids: { isrc: isrc.toUpperCase() } }),
+    ...(Number.isSafeInteger(t.disc_number) && t.disc_number > 0 && { disc_number: t.disc_number }),
+    ...(Number.isSafeInteger(t.track_number) && t.track_number > 0 && { track_number: t.track_number }),
     restrictions: t.restrictions?.reason ? { reason: t.restrictions.reason } : undefined,
     artists: t.artists?.map(a => ({ id: a.id, name: a.name })),
     album: t.album && { id: t.album.id, name: t.album.name } }

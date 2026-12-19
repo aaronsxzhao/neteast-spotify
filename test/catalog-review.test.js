@@ -1,6 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { runCatalogReview, reviewJobKey } from '../src/catalog-review.js'
+
+test('only valid recording codes and actual disc and track positions survive a review', async () => {
+  const c = client()
+  const request = c.request.bind(c)
+  c.request = async path => path.startsWith('/albums/') ? {
+    id: 'a'.repeat(22), name: 'Album', tracks: { items: [
+      { id: 'a', name: 'A', external_ids: { isrc: 'jpab12345678', private: 'do not save' }, disc_number: 2, track_number: 11 },
+      { id: 'b', name: 'B', external_ids: { isrc: 'invalid' }, disc_number: 0, track_number: '12' },
+    ] },
+  } : request(path)
+  const review = await runCatalogReview(c, { accountId, playlistId, jobs: [{ type: 'album', id: 'a'.repeat(22) }] })
+  const [first, second] = Object.values(review.results)[0].tracks
+  assert.deepEqual(first.external_ids, { isrc: 'JPAB12345678' })
+  assert.deepEqual([first.disc_number, first.track_number], [2, 11])
+  assert.deepEqual([second.external_ids, second.disc_number, second.track_number], [undefined, undefined, undefined])
+  assert.equal(first.is_playable, undefined)
+})
 const accountId='aaron',playlistId='p'.repeat(22)
 const jobs=[{type:'track',id:'a'.repeat(22)},{type:'track',id:'b'.repeat(22)}]
 function client(wrong=false){const calls=[];let fail=true;return {calls,setFail(v){fail=v},async request(path){calls.push(path);if(path==='/me')return {id:wrong?'other':accountId};if(path.startsWith('/playlists/'))return {id:playlistId,owner:{id:accountId},name:'NetEase Daily',items:{total:22}};if(path.endsWith(jobs[1].id)&&fail)throw Object.assign(Error('private'),{pauseReason:'provider-cooldown',retryAt:1000,status:429});return {id:path.split('/').at(-1),name:'Song',is_playable:true,privateToken:'never save',artists:[]}}}}

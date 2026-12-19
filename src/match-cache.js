@@ -25,7 +25,7 @@ export function saveTrackHints(state, matches, unmatched, now = Date.now()) {
   const previous = state.sync.confirmedTrackHints
   const entries = previous?.version === VERSION && previous.scope === scopeFor(state) ? { ...previous.entries } : {}
   for (const match of matches) {
-    if (match.searchDiagnostics?.identityReviewRequired) {
+    if (match.additionalTracks?.length || match.searchDiagnostics?.identityReviewRequired) {
       delete entries[keyFor(match.source)]
       continue
     }

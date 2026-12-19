@@ -64,6 +64,8 @@ function projectTrack(track) {
     (track.is_playable != null && typeof track.is_playable !== 'boolean')) invalidReply('track')
   return {
     ...credits, uri: track.uri, duration_ms: track.duration_ms,
+    ...(Number.isSafeInteger(track.disc_number) && track.disc_number > 0 && { disc_number: track.disc_number }),
+    ...(Number.isSafeInteger(track.track_number) && track.track_number > 0 && { track_number: track.track_number }),
     is_playable: track.restrictions?.reason ? false : track.is_playable,
     album: { id: track.album?.id, name: track.album?.name, images: artwork(track.album?.images) },
     external_urls: { spotify: track.external_urls?.spotify },
@@ -362,17 +364,20 @@ export class SpotifyClient {
     })
   }
 
-  async replacePlaylist(playlistId, uris) {
-    await this.request(`/playlists/${playlistId}/items`, {
-      method: 'PUT',
-      body: JSON.stringify({ uris: uris.slice(0, 100) }),
-    })
-    for (let index = 100; index < uris.length; index += 100) {
+  async replacePlaylist(playlistId, uris, joined = new Set()) {
+    // Do not split a source across the PUT/POST boundary. If a batch fails,
+    // a retry starts with PUT so it cannot append a duplicate fragment.
+    let index = 0
+    do {
+      let end = Math.min(index + 100, uris.length)
+      while (end > index && joined.has(end)) end--
+      if (end === index && index < uris.length) throw new Error('Oversized Spotify track group')
       await this.request(`/playlists/${playlistId}/items`, {
-        method: 'POST',
-        body: JSON.stringify({ uris: uris.slice(index, index + 100) }),
+        method: index === 0 ? 'PUT' : 'POST',
+        body: JSON.stringify({ uris: uris.slice(index, end) }),
       })
-    }
+      index = end
+    } while (index < uris.length)
   }
 
   async updatePlaylist(playlistId, details) {

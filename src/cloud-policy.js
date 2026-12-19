@@ -108,7 +108,9 @@ export async function runCloudSync(sync, options = {}, now = new Date()) {
 
 export function cloudRunSummary(run) {
   if (run.paused) return `Sync paused (${run.reason}) until ${run.retryAt}; ${run.completedSongs} songs processed, saved progress retained. This is not a completed sync. A morning check will resume eligible work.`
-  if (!run.skipped) return `Synced ${run.matchedCount} of ${run.sourceCount} tracks for ${run.date}.${run.alternateVersionCount ? ` Includes ${run.alternateVersionCount} alternate versions by the same artists.` : ''}`
+  if (!run.skipped) return `Synced ${run.matchedCount} of ${run.sourceCount} tracks for ${run.date}.` +
+    (run.playlistItemCount > run.matchedCount ? ` Wrote ${run.playlistItemCount} Spotify items including split tracks.` : '') +
+    (run.alternateVersionCount ? ` Includes ${run.alternateVersionCount} alternate versions by the same artists.` : '')
   if (run.reason === 'provider-cooldown') return `Waiting for provider cooldown until ${run.retryAt}; no music-provider requests made. A morning check can resume after expiry.`
   if (run.reason === 'before-daily-window') return 'Before 07:00 local time, checks start at 06:00 only with a complete prior-day report. No music-provider requests made.'
   if (run.reason === 'after-daily-window') return 'The morning sync window ended at noon. No music-provider requests made.'
