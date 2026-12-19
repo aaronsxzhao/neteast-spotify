@@ -197,6 +197,8 @@ const DIFFERENT_RECORDINGS = new Map([
 ])
 
 const ARTIST_ALIASES = new Map([
+  ['長渕剛', ['Tsuyoshi Nagabuchi']],
+  ['槇原敬之', ['Noriyuki Makihara']],
   ['早見優', ['Yu Hayami']],
   ['安全地帯', ['Anzen Chitai']],
   ['陈洁仪', ['Kit Chan']],
@@ -642,11 +644,12 @@ function corroboratedSoundtrackVocalist(song, candidate, sourceNames, manual) {
   }).length === 1
 }
 
+const literal = value => String(value || '').normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ')
+
 // The connector must be the only spelling change on the same recording.
 // Expanding "and" in artistKey or in roster() would also alias solo credits.
 function sameBandConjunction(song, candidate, left, right) {
   if (candidate.is_playable !== true || candidate.restrictions?.reason) return false
-  const literal = value => String(value || '').normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ')
   const a = literal(left), b = literal(right)
   if (a.includes(' & ') === b.includes(' & ')) return false
   const [symbol, spelled] = a.includes(' & ') ? [a, b] : [b, a]
@@ -782,6 +785,28 @@ function bestTitle(song, candidate, sourceTitles, alternate, saleNote) {
     }
   }
   return score
+}
+
+// Some releases print the original and its translation side by side. Do
+// not split an arbitrary bilingual string or rely on a matching prefix.
+function joinedTranslation(song, candidate, sourceNames) {
+  const original = literal(song.name), target = literal(candidate.name)
+  if (!original || !literal(songAlbum(song)) || literal(songAlbum(song)) !== literal(candidate.album?.name) ||
+    sourceNames.length !== candidate.artists.length ||
+    !sourceNames.every((name, i) => literal(name) === literal(candidate.artists[i].name))) return false
+  return titleMetadata(song).some(value => {
+    const translation = literal(value)
+    return differentScripts(original, translation) && !VERSION_LABEL.test(translation) &&
+      (target === original + ' ' + translation || target === translation + ' ' + original)
+  })
+}
+
+// An explicitly paired remaster label identifies the source album among
+// compilations. Never strip years generally or infer artist identity from it.
+function sameRemasteredRelease(song, candidate) {
+  const album = literal(candidate.album?.name).match(/^(.+) \(((?:19|20)\d{2} remaster(?:ed)?)\)$/)
+  return album && album[1] === literal(songAlbum(song)) &&
+    literal(candidate.name) === literal(song.name) + ' - ' + album[2]
 }
 
 const recordingTitle = memoText(value => {
@@ -1015,11 +1040,18 @@ function* planSearch(song, single = verifiedSingleTitle(song)) {
   yield stage('free-text', withAliases(plain))
 
   const albums = prioritizeNames(songAlbumNames(song)).slice(0, 2)
+  // A translated collaboration can localize every credit as well as the
+  // title. Trade a duplicate title/album filter for one review-only probe.
+  const sourceCredits = song.ar || song.artists || []
+  const discover = !target && sourceCredits.length > 1 && metadataTitles.length === 1 &&
+    song.name === songAlbum(song) && songDuration(song) > 0 && artists.length &&
+    sourceCredits.every(a => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(a?.name))
   // Album filters can surface an original recording buried under many live
   // releases. These are retrieval hints, never exemptions from scoring.
   const albumQueries = (credits) => interleave(albums.map(album => [
     ...credits.map(artist => `album:"${quoted(album)}" artist:"${quoted(artist)}"`),
-    ...titles.slice(0, 4).map(title => `track:"${quoted(title)}" album:"${quoted(album)}"`),
+    ...titles.slice(0, 4).map(title => discover && title === album && title === titles[0]
+      ? `artist:"${quoted(artists[0])}"` : `track:"${quoted(title)}" album:"${quoted(album)}"`),
     ...titles.slice(0, 2).filter(title => quoted(title).toLowerCase() !== quoted(album).toLowerCase())
       .map(title => `${quoted(title)} ${quoted(album)}`),
   ]))
@@ -1215,6 +1247,13 @@ function evidence(context, candidate, strictOnly = false) {
   let album = 0
   for (const left of albums) for (const right of targetAlbums) album = Math.max(album, similarity(left, right))
   let titleEvidence = null
+  const corroborated = matchingCredits && difference <= 250 && candidate.is_playable === true && !candidate.restrictions?.reason
+  if (corroborated && title < 1 && joinedTranslation(song, candidate, sourceNames)) {
+    titleEvidence = 'joined-translation'
+    title = 1
+  }
+  const pairedRemaster = Boolean(corroborated && title === 1 && sameRemasteredRelease(song, candidate))
+  if (pairedRemaster) album = 1
   if (hangul) {
     titleEvidence = 'corroborated-hangul-initial'
     title = Math.max(title, 0.98)
@@ -1334,7 +1373,7 @@ function evidence(context, candidate, strictOnly = false) {
     ...(!tributeConflict && !primaryMatch && !completeRoster && !crossLanguage ? ['artist-identity'] : []),
   ]
   const eligible = rejectionReasons.length === 0
-  return { title, artist, primaryMatch, identityEvidence, titleEvidence, albumSimilarity: album, difference, crossLanguage, versionMismatch, backingConflict, creditConflict, castConflict, medleyConflict, partConflict, eligible, score, rejectionReasons }
+  return { title, artist, primaryMatch, identityEvidence, titleEvidence, albumSimilarity: album, pairedRemaster, difference, crossLanguage, versionMismatch, backingConflict, creditConflict, castConflict, medleyConflict, partConflict, eligible, score, rejectionReasons }
 }
 
 function recordingKinds(name = '', album = '') {
@@ -1384,7 +1423,7 @@ function compatibleRelease(left, right, source) {
     Math.abs(songDuration(source) - a.duration_ms) <= 2500 && Math.abs(songDuration(source) - b.duration_ms) <= 2500
 }
 
-function strongerSourceEvidence(best, rival) {
+function strongerSourceEvidence(best, rival, source) {
   const a = best.candidate, b = rival.candidate
   if (a.artists?.[0]?.id && b.artists?.[0]?.id && a.artists[0].id !== b.artists[0].id) return false
   const names = candidate => (candidate.artists || []).map(artist => artistKey(artist.name)).sort().join('|')
@@ -1394,7 +1433,9 @@ function strongerSourceEvidence(best, rival) {
   if (best.primaryMatch && rival.primaryMatch && best.title >= 0.98 && rival.title >= 0.98 &&
     names(a) && names(a) === names(b) && recordingKinds(a.name, a.album?.name) === recordingKinds(b.name, b.album?.name) &&
     normalize(recordingTitle(a.name)) === normalize(recordingTitle(b.name)) &&
-    best.albumSimilarity >= 0.98 && rival.albumSimilarity < 0.98 &&
+    best.albumSimilarity >= 0.98 && (rival.albumSimilarity < 0.98 ||
+      (rival.pairedRemaster && literal(a.name) === literal(source.name) &&
+        literal(a.album?.name) === literal(songAlbum(source)))) &&
     best.difference <= 250 && best.difference <= rival.difference && rival.difference <= 2500) return true
   if (best.primaryMatch && rival.primaryMatch && best.title >= 0.98 && rival.title >= 0.98 &&
     best.difference <= 2500 && rival.difference <= 2500 && best.difference <= rival.difference + 1000 &&
@@ -1426,12 +1467,13 @@ function rankCandidates(song, candidates, threshold, evaluate) {
     if (match?.eligible && match.score >= threshold) ranked.push({ candidate, ...match })
   }
   ranked.sort((left, right) => right.score - left.score || left.difference - right.difference ||
+      Number(left.pairedRemaster) - Number(right.pairedRemaster) ||
       String(left.candidate.id).localeCompare(String(right.candidate.id)))
   const best = ranked[0]
   if (!best) return null
   // Duplicated releases are fine; competing recordings need a clear winner.
   const ambiguous = ranked.some(match => !compatibleRelease(best, match, song) &&
-    best.score - match.score < 0.05 && !strongerSourceEvidence(best, match))
+    best.score - match.score < 0.05 && !strongerSourceEvidence(best, match, song))
   if (ambiguous) return null
   return best
 }
@@ -1530,13 +1572,16 @@ const STAGE_QUERY_LIMITS = { 'known-track': 1, metadata: 3, 'title-only': 2, 'fr
 function localizedSingleLeads(song, candidates, evaluate) {
   const leads = new Set()
   const credits = song.ar || song.artists || []
-  if (credits.length !== 1 || !credits[0]?.name || !song.name || song.name !== songAlbum(song) ||
+  if (!credits.length || !song.name || song.name !== songAlbum(song) ||
     !(songDuration(song) > 0)) return leads
+  // A trailing acronym can share the target script, as in 惑星間SA.
+  const title = credits.length > 1 ? String(song.name).replace(/[A-Z]{1,4}$/u, '') : song.name
   for (const candidate of candidates) {
-    if (!candidate.id || candidate.is_playable !== true || !playable(candidate) ||
-      candidate.artists?.length !== 1 || !candidate.artists[0]?.id || !candidate.artists[0].name ||
-      !candidate.name || candidate.name !== candidate.album?.name || !differentScripts(song.name, candidate.name) ||
-      !differentScripts(credits[0].name, candidate.artists[0].name)) continue
+    if (!candidate?.id || candidate.is_playable !== true || !playable(candidate) ||
+      candidate.artists.length !== credits.length || candidate.name !== candidate.album?.name ||
+      !differentScripts(title, candidate.name) ||
+      !credits.every((credit, i) => credit?.name && candidate.artists[i].id &&
+        differentScripts(credit.name, candidate.artists[i].name))) continue
     const item = evaluate(candidate)
     if (item.difference <= 250 && item.rejectionReasons.includes('title') &&
       item.rejectionReasons.every(reason => reason === 'title' || reason === 'artist-identity')) leads.add(candidate.id)
@@ -1687,11 +1732,18 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
   // All text strategies share one admission, accounting and trace path.
   let repeated = 0
   let lastResponse = []
+  const discovery = new Map()
   async function probe(query, stage, traceStage = stage) {
     if (!takeQuery(stage)) return null
     searched.add(query)
     const items = await searchTracks(query, 10)
-    const changed = addCandidates(items)
+    const artistOnly = query.startsWith('artist:"')
+    if (artistOnly) {
+      const leads = localizedSingleLeads(song, items, evaluate)
+      for (const item of items) if (leads.has(item?.id) && playable(item)) discovery.set(item.id, item)
+    }
+    // Keep fresh denials, but never put an artist-only lead into ranking.
+    const changed = addCandidates(artistOnly ? items.filter(t => t?.is_playable === false || t?.restrictions?.reason) : items)
     lastResponse = items
     repeated = changed ? 0 : repeated + 1
     queryTrace.push({ stage: traceStage, query, newEvidence: changed })
@@ -1889,7 +1941,8 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
     }
     if (catalogQueryCount >= limit) break
   }
-  if (stageCounts['budget-recovery']) localizedLeads = reviewLeads()
+  for (const [id, lead] of discovery) if (!denied.has(id) && !candidates.has(id)) candidates.set(id, lead)
+  if (stageCounts['budget-recovery'] || discovery.size) localizedLeads = reviewLeads()
   identityReviewRequired ||= localizedLeads.size > 0
   queryLimitsApplied ||= stages.some(stage => stage.limited)
   finish({})
