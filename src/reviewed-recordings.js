@@ -2,6 +2,38 @@
 // from score alone: each row requires an independently checked recording.
 const recordings = [
   {
+    source: { id: 22669496, name: "Day by Day", artists: ["ROUND TABLE"], album: "APRIL", durationMs: 105277 },
+    target: { id: "0QXhMXvp6iiHzW9GLcWbVC", name: "Day by Day", artists: ["ROUND TABLE featuring Nino"],
+      artistIds: ["3KkRgA5LEmBTfjkODZvLzG"], album: "APRIL", albumId: "7t72sVU5CudoVwTVe91tt5",
+      durationMs: 105277, isrc: "JPVI00305770", disc: 1, track: 5 },
+    evidence: "https://www.jvcmusic.co.jp/flyingdog/-/Discography/A016988/VICL-61106.html",
+    verifiedAt: "2026-12-20",
+  },
+  {
+    source: { id: 3341008905, name: "ネクラチューンサーカス", artists: ["かいりきベア"], album: "ネクラチューンサーカス", durationMs: 126798 },
+    target: { id: "7DRwI1kq5EWGmKt4HugeGJ", name: "NEKURA TUNE CIRCUS", artists: ["Kairikibear"],
+      artistIds: ["6PpaQ5s7sGyfCCL6l3yptE"], album: "NEKURA TUNE CIRCUS", albumId: "0X079YONQUIqF9htAYSkvg",
+      durationMs: 126798, isrc: "QT66J2658159", disc: 1, track: 1 },
+    evidence: "https://www.youtube.com/watch?v=rqyqEEkpZO0",
+    verifiedAt: "2026-12-20",
+  },
+  {
+    source: { id: 2118794415, name: "正解", artists: ["RADWIMPS"], album: "正解", durationMs: 358666 },
+    target: { id: "0BxLFTINwKifg5szsaON6F", name: "Seikai", artists: ["RADWIMPS"],
+      artistIds: ["1EowJ1WwkMzkCkRomFhui7"], album: "Seikai", albumId: "7AEGXvatrqwbvTKJh5J7VR",
+      durationMs: 358666, isrc: "JPV972400001", disc: 1, track: 1 },
+    evidence: "https://radwimps.jp/news/14795/",
+    verifiedAt: "2026-12-20",
+  },
+  {
+    source: { id: 26334360, name: "まともがわからない", artists: ["坂本慎太郎"], album: "まともがわからない", durationMs: 269653 },
+    target: { id: "6nF10SdhHFoplBPcynWYcI", name: "Don't Know What's Normal", artists: ["Shintaro Sakamoto"],
+      artistIds: ["4U7i0wRZh9IIHbjuECMyIq"], album: "Don't Know What's Normal", albumId: "7bJwcCp26OhNiDLkNQ8vRR",
+      durationMs: 269653, isrc: "JPZ921212719", disc: 1, track: 1 },
+    evidence: "https://zelonerecords.com/wordpress/?lang=ja&p=959",
+    verifiedAt: "2026-12-20",
+  },
+  {
     source: { id: 22671888, name: "HEARTでふりむいて", artists: ["和田加奈子"], album: "DESSERTに星くずのゼリーを", durationMs: 243093 },
     target: { id: "7uovKpetIbsLiJi0yJ4Psd", name: "Heart de Furimuite", artists: ["Kanako Wada"],
       artistIds: ["1YincourPAP98F71R1rglp"], album: "Dessert ni Hoshikuzu no Zerry wo", albumId: "0Dlkz2fuppWlSrRuwUSJXI", durationMs: 243760 },
@@ -208,11 +240,21 @@ export function reviewedCandidate(song, candidate) {
   const { target, alternate } = row
   // An album counterpart shares the ordered credits and artist ID. If its
   // title includes an edition suffix, match that reviewed title verbatim.
-  const edition = candidate.id === target.id ? target : alternate
-  if (!edition || candidate.id !== edition.id || (edition === alternate && !target.primaryArtistId)) return null
+  const edition = candidate.id === alternate?.id ? alternate : target
+  if (edition === alternate && !target.primaryArtistId) return null
+  // A second pressing can change both catalog IDs. Only a verified recording
+  // code, full artist IDs, release metadata and position can bridge that gap.
+  if (candidate.id !== edition.id) {
+    if (!target.isrc || !target.artistIds?.length || !target.disc || !target.track ||
+      candidate.external_ids?.isrc !== target.isrc || candidate.disc_number !== target.disc ||
+      candidate.track_number !== target.track || !/^[A-Za-z0-9]{22}$/.test(candidate.id) ||
+      !/^[A-Za-z0-9]{22}$/.test(candidate.album?.id)) return null
+  } else if (edition.albumId && candidate.album?.id !== edition.albumId) return null
+  if (edition.isrc && candidate.external_ids?.isrc != null && candidate.external_ids.isrc !== edition.isrc) return null
+  if (edition.disc && candidate.disc_number != null && candidate.disc_number !== edition.disc) return null
+  if (edition.track && candidate.track_number != null && candidate.track_number !== edition.track) return null
   if ((target.primaryArtistId || target.artistIds) && (candidate.is_playable !== true || candidate.restrictions?.reason)) return null
   if (target.primaryArtistId && candidate.artists?.[0]?.id !== target.primaryArtistId) return null
-  if (edition.albumId && candidate.album?.id !== edition.albumId) return null
   if (target.artistIds && (target.artistIds.length !== target.artists.length ||
     !target.artistIds.every((id, i) => id && id === candidate.artists?.[i]?.id))) return null
   return clean(candidate.name) === clean(edition.name ?? target.name) &&

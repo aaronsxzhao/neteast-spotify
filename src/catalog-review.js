@@ -2,6 +2,12 @@
 // completed song review: humans still establish identity from these results.
 import { createHash } from 'node:crypto'
 
+export function remainingReviewRequests(priorRequests = 0) {
+  if (!Number.isSafeInteger(priorRequests) || priorRequests < 0) throw RangeError('Invalid prior request count')
+  if (priorRequests >= 50) throw RangeError('Review request budget exhausted')
+  return 50 - priorRequests
+}
+
 export function reviewJobKey(job) {
   if (!['track', 'album', 'search'].includes(job?.type)) throw Error('Invalid review job type')
   if (job.type !== 'search' && !/^[A-Za-z0-9]{22}$/.test(job.id || '')) throw Error('Invalid catalog ID')

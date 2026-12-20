@@ -1,6 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { runCatalogReview, reviewJobKey } from '../src/catalog-review.js'
+import { remainingReviewRequests, runCatalogReview, reviewJobKey } from '../src/catalog-review.js'
+
+test('a follow-up review can only spend the remaining request allowance', () => {
+  assert.equal(remainingReviewRequests(), 50)
+  assert.equal(remainingReviewRequests(35), 15)
+  assert.equal(remainingReviewRequests(49), 1)
+  for (const count of [-1, 1.5, '1', null, NaN, Infinity, 50, 51]) {
+    assert.throws(() => remainingReviewRequests(count), RangeError)
+  }
+})
 
 test('only valid recording codes and actual disc and track positions survive a review', async () => {
   const c = client()

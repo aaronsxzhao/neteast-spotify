@@ -197,6 +197,8 @@ const DIFFERENT_RECORDINGS = new Map([
 ])
 
 const ARTIST_ALIASES = new Map([
+  ['中島美嘉', ['Mika Nakashima']],
+  ['关诗敏', ['Sharon Kwan']],
   ['堀内孝雄', ['Takao Horiuchi']],
   ['森恵', ['Megumi Mori']],
   ['長渕剛', ['Tsuyoshi Nagabuchi']],
@@ -770,6 +772,11 @@ function withoutCollaborator(value, artists = []) {
     creditNames(artist.name).some(alias => creditNames(name).includes(alias)))) ? credit.base : value
 }
 
+function namesDuetPartner(title, guestNames) {
+  const listed = withCredit(title)?.names ?? [featuredCredit(title)?.name]
+  return listed.length === 1 && listed[0] && guestNames.some(name => artistKey(name) === artistKey(listed[0]))
+}
+
 // A score of one is maximal. Do not allocate a Cartesian product of aliases.
 function bestTitle(song, candidate, sourceTitles, alternate, saleNote) {
   const titles = titleVariants(withoutSaleNote(candidate.name))
@@ -933,6 +940,23 @@ function annotatedJapaneseTitle(song, candidate) {
   // matching release, performer and near-identical timing are required by the caller.
   const title = normalize(target[1])
   return titleMetadata(song).some(name => name !== song.name && normalize(name) === title)
+}
+
+// Japanese titles can share a kanji with their Chinese gloss. Do not strip
+// same-script subtitles globally. Require two independently captioned singles.
+function localizedSingleCaption(song, candidate, credits) {
+  const a = literal(song.name), b = literal(candidate.name)
+  if (!a.includes('(') || a !== literal(songAlbum(song)) || b !== literal(candidate.album?.name) ||
+    candidate.disc_number !== 1 || candidate.track_number !== 1 ||
+    credits.length < 2 || credits.length !== candidate.artists.length ||
+    !credits.every((name, i) => candidate.artists[i].id && literal(name) === literal(candidate.artists[i].name)) ||
+    new Set(candidate.artists.map(a => a.id)).size !== credits.length) return false
+  const source = a.match(/^([^()]+?)\s*\((\p{Script=Han}{2,12})\)$/u)
+  const target = b.match(/^([^()]+?)\s*\(([a-z]+(?: [a-z]+)*)\)$/)
+  if (!source || !target || source[1] !== target[1] || source[1].codePointAt(0) !== source[2].codePointAt(0) ||
+    !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(source[1])) return false
+  return !/版|现场|現場|伴奏|翻唱|合唱|加速|降速|变速|變速|混音|重制|重製|纯音|純音|独奏|獨奏/u.test(source[2]) &&
+    !VERSION_LABEL.test(target[2]) && !/\b(?:mix|feat|ft|featuring|cover|demo|dub|instrumental)\b/.test(target[2])
 }
 
 const canonicalLanguageTitle = memoText(value => {
@@ -1226,7 +1250,8 @@ function evidence(context, candidate, strictOnly = false) {
   if (!primaryMatch && differenceInArticle(primary, artistKey(spotifyArtists[0]))) primaryMatch = true
   // Without tight timing or a reviewed fingerprint, neither a weak title
   // nor an unidentified lead can be promoted. Keep full diagnostics elsewhere.
-  const prune = strictOnly && !reviewedIds.includes(candidate.id)
+  const learned = manual && reviewedIds.length ? reviewedCandidate(song, candidate) : null
+  const prune = strictOnly && !learned && !reviewedIds.includes(candidate.id)
   if (prune && difference > 2500 && !primaryMatch && !completeRoster) return null
   const saleNote = withoutSaleNote(song.name) !== song.name || withoutSaleNote(candidate.name) !== candidate.name
   let title = bestTitle(song, candidate, titles, false, saleNote)
@@ -1254,6 +1279,11 @@ function evidence(context, candidate, strictOnly = false) {
   if (corroborated && title < 1 && joinedTranslation(song, candidate, sourceNames)) {
     titleEvidence = 'joined-translation'
     title = 1
+  }
+  if (corroborated && difference === 0 && title < 1 && localizedSingleCaption(song, candidate, sourceNames)) {
+    titleEvidence = 'localized-single-caption'
+    title = 1
+    album = 1
   }
   const pairedRemaster = Boolean(corroborated && title === 1 && sameRemasteredRelease(song, candidate))
   if (pairedRemaster) album = 1
@@ -1301,7 +1331,6 @@ function evidence(context, candidate, strictOnly = false) {
     titleEvidence = 'corroborated-live-medley'
     title = 1
   }
-  const learned = !manual ? null : reviewedCandidate(song, candidate)
   const reviewedAlternate = learned?.alternate?.id && candidate.id === learned.alternate.id
   if (learned) title = 1
   const identityEvidence = learned
@@ -1333,6 +1362,12 @@ function evidence(context, candidate, strictOnly = false) {
     directorEdition(song.name) !== directorEdition(candidate.name) || animeEdition(song.name) !== animeEdition(candidate.name) || medleyConflict ||
     Boolean(DIFFERENT_RECORDINGS.get(String(song.id))?.has(candidate.id))
   const targetGuests = spotifyArtists.slice(1)
+  // Translating the lead on a co-billed single establishes only that lead.
+  // A second artist must still be accounted for in both matching passes.
+  const incompleteDuet = primaryMatch && primaryHasAlias && !identityEvidence && !completeRoster &&
+    sourceCredits.length === 2 && differentScripts(sourceNames[0], spotifyArtists[0]) &&
+    literal(song.name) === literal(songAlbum(song)) && literal(song.name) === literal(candidate.name) &&
+    !namesDuetPartner(candidate.name, guests[0])
   // The same band may re-record a song with another singer. A shared primary
   // credit is insufficient when the additional credits explicitly disagree.
   // Unknown cross-script guest names remain neutral, not presumed different.
@@ -1353,7 +1388,7 @@ function evidence(context, candidate, strictOnly = false) {
   // A credit that explicitly announces a tribute is independent evidence.
   const tribute = /\b(?:tribute|cover band|karaoke)\b|致敬乐队|致敬樂隊|トリビュート/iu
   const tributeConflict = tribute.test(spotifyArtists[0]) && !neteaseArtists.some(name => tribute.test(name))
-  const creditConflict = Boolean(tributeConflict || castConflict || guestConflict)
+  const creditConflict = Boolean(tributeConflict || castConflict || guestConflict || incompleteDuet)
   const durationCompatible = !sourceDuration || !targetDuration || difference <= 18000
   // Composer-first catalog listings can put the actual performer second.
   // A bare title and first credit alone do not establish a solo performance

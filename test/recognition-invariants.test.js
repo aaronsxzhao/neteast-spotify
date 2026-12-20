@@ -7,7 +7,7 @@ const folder = new URL('./fixtures/', import.meta.url)
 const expected = {
   november07: 26, november08: 27, november09: 25, november10: 26, november13: 19, november14: 24,
   november15: 22, november16: 26, november17: 20, november18: 26, november23: 25, november24: 26,
-  november25: 26, november28: 23, december01: 28, december04: 24, december06: 25,
+  november25: 26, november28: 23, december01: 28, december04: 24, december06: 25, december20: 7,
 }
 const fixtures = readdirSync(folder).filter(name => name.endsWith('-confirmed.json'))
 const choose = (source, candidates) => pickBestMatch(source, candidates) || pickAlternateVersion(source, candidates)
