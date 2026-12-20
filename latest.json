@@ -1,28 +1,28 @@
 {
   "schema": 1,
   "release": {
-    "tag_name": "v1.2.0-build.57.1",
-    "target_commitish": "5a5176164d0a309a8b69d075362c0938a409885b",
+    "tag_name": "v1.2.0-build.58.1",
+    "target_commitish": "4c0abe998839170d680b9cb6e9213138f11aae44",
     "draft": false,
     "assets": [
       {
-        "name": "Daily-Relay-1.2.0-build.57.1-cloud.json",
-        "browser_download_url": "https://github.com/aaronsxzhao/neteast-spotify/releases/download/v1.2.0-build.57.1/Daily-Relay-1.2.0-build.57.1-cloud.json",
-        "digest": "sha256:0ca920a568283389abd71e02494348601fbae594371d7f869390c4e19725e300",
-        "size": 1338588,
+        "name": "Daily-Relay-1.2.0-build.58.1-cloud.json",
+        "browser_download_url": "https://github.com/aaronsxzhao/neteast-spotify/releases/download/v1.2.0-build.58.1/Daily-Relay-1.2.0-build.58.1-cloud.json",
+        "digest": "sha256:e9262722d0554e1dc7995f4aa44f2c37c10cac4832a018740c077d25d28243d9",
+        "size": 1355087,
         "state": "uploaded"
       },
       {
-        "name": "Daily-Relay-1.2.0-build.57.1-macOS-arm64.zip",
-        "browser_download_url": "https://github.com/aaronsxzhao/neteast-spotify/releases/download/v1.2.0-build.57.1/Daily-Relay-1.2.0-build.57.1-macOS-arm64.zip",
-        "digest": "sha256:9070fadacdb1f04ad000a04867a645de3537deb48fee4562498b83c91033cc87",
-        "size": 80649988,
+        "name": "Daily-Relay-1.2.0-build.58.1-macOS-arm64.zip",
+        "browser_download_url": "https://github.com/aaronsxzhao/neteast-spotify/releases/download/v1.2.0-build.58.1/Daily-Relay-1.2.0-build.58.1-macOS-arm64.zip",
+        "digest": "sha256:510b6f29ae4eaf2197e98a00c3de208c11fbf09ba1b42313258a8f30c028288c",
+        "size": 80656495,
         "state": "uploaded"
       },
       {
-        "name": "Daily-Relay-1.2.0-build.57.1-macOS-arm64.zip.sha256",
-        "browser_download_url": "https://github.com/aaronsxzhao/neteast-spotify/releases/download/v1.2.0-build.57.1/Daily-Relay-1.2.0-build.57.1-macOS-arm64.zip.sha256",
-        "digest": "sha256:67d0d149b2b7051fb2e65c9151a33d5e213732ceec9ffd8038afe958cdbc31b2",
+        "name": "Daily-Relay-1.2.0-build.58.1-macOS-arm64.zip.sha256",
+        "browser_download_url": "https://github.com/aaronsxzhao/neteast-spotify/releases/download/v1.2.0-build.58.1/Daily-Relay-1.2.0-build.58.1-macOS-arm64.zip.sha256",
+        "digest": "sha256:de65d215018446834e2ae4d9787f4db70d6e337f89af8e60ebee2780da6053db",
         "size": 111,
         "state": "uploaded"
       }
