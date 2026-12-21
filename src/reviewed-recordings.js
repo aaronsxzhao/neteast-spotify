@@ -2,6 +2,46 @@
 // from score alone: each row requires an independently checked recording.
 const recordings = [
   {
+    source: { id: 2650437343, name: "真夜中のドア～Stay With Me (Single Version)", artists: ["松原みき"], album: "松原みき Meets 林哲司", durationMs: 276240 },
+    target: { id: "1UDNwC9TW69EW7Qvw2X9YJ", name: "Mayonaka no Door~stay with me - Single ver.", artists: ["Miki Matsubara"],
+      artistIds: ["4hUmsYcvD8C5zuVSP93jb1"], album: "Light Mellow Miki Matsubara", albumId: "5qQpJjYO87p0SamuFVk9GF",
+      durationMs: 274400, isrc: "JPPC07950573", disc: 1, track: 1 },
+    evidence: "https://www.ponycanyon.co.jp/music/PCCA000006091",
+    verifiedAt: "2026-12-21",
+  },
+  {
+    source: { id: 3348909132, name: "いらない", artists: ["サカナクション"], album: "いらない", durationMs: 226313 },
+    target: { id: "4b4rwXmVgXV8AnVZRJPt32", name: "IRANAI", artists: ["sakanaction"],
+      artistIds: ["0hCWVMGGQnRVfDgmhwLIxq"], album: "IRANAI", albumId: "4otCkdwgMXSfM77HEoHTpU",
+      durationMs: 226313, isrc: "JPVI02600120", disc: 1, track: 1 },
+    evidence: "https://sakanaction.jp/news/detail/3164",
+    verifiedAt: "2026-12-21",
+  },
+  {
+    source: { id: 27530429, name: "My Hero", artists: ["Sean Lennon","Karla Moheno"], album: "Alter Egos", durationMs: 162000 },
+    target: { id: "269COxYqt6FL3dcW5Dg8IJ", name: "My Hero", artists: ["Sean Ono Lennon"],
+      artistIds: ["5JUYSPkis2Mk6HUbmMqk1m"], album: "Alter Egos (Original Motion Picture Soundtrack)", albumId: "1FUlRnsE0kDcSCZHTeAGvv",
+      durationMs: 162533, isrc: "USSUX1200042", disc: 1, track: 2 },
+    evidence: "https://musicbase.net/alter-egos",
+    verifiedAt: "2026-12-21",
+  },
+  {
+    source: { id: 2160858922, name: "それはそれとして。", artists: ["meiyo","ChoQMay"], album: "それはそれとして。", durationMs: 119953 },
+    target: { id: "1PGGqJ6eCnpHKJF8pLxtxw", name: "それはそれとして。", artists: ["麗（チョーキューメイ） with meiyo","meiyo"],
+      artistIds: ["5SVi4NDkMiFKKkPSkucztY","6ggtLFRSvZsS61lbxLujd9"], album: "それはそれとして。", albumId: "3B0gRFeFIFLMMffYHUdvhz",
+      durationMs: 119953, isrc: "JPN622400007", disc: 1, track: 1 },
+    evidence: "https://choqmay-official.com/contents/755796",
+    verifiedAt: "2026-12-21",
+  },
+  {
+    source: { id: 2690524518, name: "淘汰して！", artists: ["柿崎ユウタ"], album: "祈りの練習", durationMs: 188307 },
+    target: { id: "74hrlXt0b4gf3hJcqjYcom", name: "Culling!", artists: ["kakizaki yuta"],
+      artistIds: ["2hOaj54S74mHupUa8fZ9Em"], album: "Etude of clair", albumId: "15PBs7XGQAByFubUi3cCJV",
+      durationMs: 188307, isrc: "TCJPF2582520", disc: 1, track: 3 },
+    evidence: "https://www.youtube.com/watch?v=CLAYLatSvrM",
+    verifiedAt: "2026-12-21",
+  },
+  {
     source: { id: 22669496, name: "Day by Day", artists: ["ROUND TABLE"], album: "APRIL", durationMs: 105277 },
     target: { id: "0QXhMXvp6iiHzW9GLcWbVC", name: "Day by Day", artists: ["ROUND TABLE featuring Nino"],
       artistIds: ["3KkRgA5LEmBTfjkODZvLzG"], album: "APRIL", albumId: "7t72sVU5CudoVwTVe91tt5",

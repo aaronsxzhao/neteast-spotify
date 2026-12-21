@@ -787,6 +787,9 @@ function bestTitle(song, candidate, sourceTitles, alternate, saleNote) {
     const shared = a && b && rostersAgree(a.names.map(creditNames), b.names.map(creditNames))
     const x = transform(shared ? a.base : withoutCollaborator(left, song.ar || song.artists))
     const y = transform(shared ? b.base : withoutCollaborator(right, candidate.artists))
+    // Removing stars before comparing letters can turn a different word
+    // into a near match. Only the corroborated expansion may bridge a mask.
+    if ((x.includes('**') || y.includes('**')) && literal(x) !== literal(y)) continue
     if (alternate) {
       if (normalize(x) && normalize(x) === normalize(y)) return 1
     } else {
@@ -809,6 +812,36 @@ function joinedTranslation(song, candidate, sourceNames) {
     return differentScripts(original, translation) && !VERSION_LABEL.test(translation) &&
       (target === original + ' ' + translation || target === translation + ' ' + original)
   })
+}
+
+// A shorter query can find the recording, but its complete edition label
+// must still agree. Retain every word, in order, on both sides.
+const recordingStem = name => String(name).normalize('NFKC').match(
+  /^(.{4,128}?)[-–—][^()]{0,64}\brecording ver(?:sion)?\.?\s*[-–—]?\s*\(/iu)?.[1].trim()
+
+function exactTitleEvidence(song, candidate, names) {
+  if (names.length !== candidate.artists.length ||
+    !names.every((name, i) => literal(name) === literal(candidate.artists[i].name))) return null
+  const source = literal(song.name), target = literal(candidate.name)
+  // Only recognized, whole masked words. Stars never stand for arbitrary letters.
+  if (source.includes('**') && !VERSION_LABEL.test(target)) {
+    const expanded = source.replace(/(?<![\p{L}\p{N}])(?:f\*\*k|s\*\*t)(?![\p{L}\p{N}])/gu,
+      word => word === 'f**k' ? 'fuck' : 'shit')
+    if (expanded !== source && !expanded.includes('*') && expanded === target) return 'masked-word'
+  }
+  if (recordingStem(source) && literal(songAlbum(song)) && literal(songAlbum(song)) === literal(candidate.album?.name) &&
+    words(source) === words(target)) return 'recording-label'
+
+  // Some self-titled singles print the supplied translation followed by
+  // both native labels in reverse order. Never match a subset of the labels.
+  const parts = source.match(/^(\p{Script=Han}{2,}) ([\p{Script=Hiragana}\p{Script=Katakana}]{2,})$/u)
+  if (parts && candidate.track_number === 1 && source === literal(songAlbum(song)) &&
+    target === literal(candidate.album?.name) && titleMetadata(song).some(value => {
+      const translation = literal(value)
+      return /^[a-z][a-z '-]+$/.test(translation) && !VERSION_LABEL.test(translation) &&
+        target === translation + ' ' + parts[2] + parts[1]
+    })) return 'reordered-single'
+  return null
 }
 
 // An explicitly paired remaster label identifies the source album among
@@ -1062,7 +1095,17 @@ function* planSearch(song, single = verifiedSingleTitle(song)) {
   const target = reviewedRecording(song)?.target
   const paired = target ? combined([target.name], target.artists.slice(0, 1))
     : single ? combined([single], artists.slice(0, 1)) : []
-  yield stage('metadata', [...paired, ...withAliases(combined)])
+  const metadata = withAliases(combined)
+  // Reserve one of the existing slots for the base title or a bilingual
+  // single's English subtitle. These shorter labels are never scoring aliases.
+  const stem = recordingStem(song.name)
+  const subtitle = searchTitle(song.name).match(/^([^~〜～]+)[~〜～]\s*([a-z][a-z '’-]{3,80}?)\s*\(single ver(?:sion)?\.?\)$/iu)
+  if (stem && artists.length) metadata.splice(1, 0, ...combined([stem], [artists[0]]))
+  else if (subtitle && artists.length && differentScripts(subtitle[1], subtitle[2])) {
+    const credit = primaryAliases.find(name => /[a-z]/i.test(name)) || artists[0]
+    metadata.splice(1, 0, combined([subtitle[2]], [credit])[0] + ' Single')
+  }
+  yield stage('metadata', [...paired, ...metadata])
   yield stage('title-only', titleOnly(titles))
   yield stage('free-text', withAliases(plain))
 
@@ -1190,6 +1233,12 @@ function titleSimilarity(left, right, requireFullTitle) {
   const a = normalize(left), b = normalize(right)
   if (!a || !b) return 0
   if (a === b) return 1
+  // The English subtitle alone may score 0.9 by containment. Require the
+  // native part too, unless another supplied title independently matches.
+  if (/[~〜～]/u.test(left)) {
+    const [native, subtitle] = left.split(/[~〜～]/u)
+    if (differentScripts(native, subtitle) && normalize(subtitle) === b) return 0
+  }
   // A short suffix such as "calling" can dominate the bigram score after
   // stripping a sale note. Require every remaining word or letter.
   if (requireFullTitle) {
@@ -1276,6 +1325,10 @@ function evidence(context, candidate, strictOnly = false) {
   for (const left of albums) for (const right of targetAlbums) album = Math.max(album, similarity(left, right))
   let titleEvidence = null
   const corroborated = matchingCredits && difference <= 250 && candidate.is_playable === true && !candidate.restrictions?.reason
+  if (corroborated && difference === 0 && title < 1) {
+    titleEvidence = exactTitleEvidence(song, candidate, sourceNames)
+    if (titleEvidence) title = 1
+  }
   if (corroborated && title < 1 && joinedTranslation(song, candidate, sourceNames)) {
     titleEvidence = 'joined-translation'
     title = 1
