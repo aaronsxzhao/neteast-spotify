@@ -54,9 +54,10 @@ export function retryDeadline(value, now, fallbackSeconds = 60) {
 // These are our conservative limits, NOT a claim about Spotify's quota.
 // Persist reservations BEFORE requests so fresh runners cannot reset budgets.
 export class RequestSafety {
-  constructor(store, { sleep, now = Date.now, minIntervalMs = 6000, maxPerRun = 300, maxPerHour = Infinity,
+  constructor(store, { reserveRequest, sleep, now = Date.now, minIntervalMs = 6000, maxPerRun = 300, maxPerHour = Infinity,
     maxPerWindow = 5, windowMs = 30_000 } = {}) {
     this.store = store
+    this.reserveRequest = reserveRequest
     this.sleep = sleep || (ms => new Promise(resolve => setTimeout(resolve, ms)))
     this.now = now
     this.minIntervalMs = minIntervalMs
@@ -175,6 +176,7 @@ export class RequestSafety {
     // A login may change while waiting for a slot or persisting its reservation.
     // A cancelled reservation stays counted. Never retry a failed identity guard.
     beforeSend?.()
+    this.reserveRequest?.()
     this.stats.requests++
     this.stats.lastOperation = url.includes('/api/token') ? 'authorization' : url.includes('/search?') ? 'search' : 'playlist-or-profile'
     let response

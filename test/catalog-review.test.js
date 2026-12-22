@@ -53,3 +53,35 @@ test('review requires an expected owner and never checkpoints a malformed page a
   const a = { type: 'search', id: 'optional-label', query: 'alpha' }
   assert.notEqual(reviewJobKey(a), reviewJobKey({ ...a, query: 'beta' }))
 })
+
+test('album continuations must follow a saved page and never follow external URLs', async () => {
+  const c = client(), original = c.request, progress = {}, id = 'A'.repeat(22)
+  c.request = async path => {
+    if (path === '/albums/' + id) return { id, name: 'LP', tracks: {
+      items: [{ id: 'one', name: 'Intro' }], next: 'https://other.example/' } }
+    if (path === '/albums/' + id + '/tracks?limit=50&offset=1') return { offset: 1, items: [{ id: 'two', name: 'Song' }] }
+    return original(path)
+  }
+  const run = (...offsets) => runCatalogReview(c, { accountId, playlistId, progress, jobs: offsets.map(offset => ({ type: 'album', id, offset })) })
+  await run(undefined)
+  assert.deepEqual(progress.albumPagesPending, [id])
+  await assert.rejects(run(2), /Unexpected album/)
+  await run(undefined, 1)
+  assert.deepEqual(progress.albumPagesPending, [])
+  assert.equal(Object.values(progress.results)[1].tracks[0].album.name, 'LP')
+})
+
+test('an ordered playlist read verifies every item, including the second half of a split', async () => {
+  const c = client(), original = c.request, progress = {}, expectedIds = jobs.map(j => j.id)
+  c.request = async path => {
+    if (path.includes('/items?')) return { total: 2, offset: 0, items: [{ item: {id: jobs[0].id} }, { track: {id: jobs[1].id} }] }
+    if (path.startsWith('/playlists/')) return { ...await original(path), items: { total: 2 } }
+    return original(path)
+  }
+  const run = ids => runCatalogReview(c, { accountId, playlistId, progress, jobs: [], expectedIds: ids })
+  await run(expectedIds)
+  assert.equal(progress.readback.exact, true)
+  await assert.rejects(run([...expectedIds].reverse()), /mismatch/)
+  assert.equal(progress.readback.exact, false)
+  assert.equal(progress.requestPlanComplete, false)
+})

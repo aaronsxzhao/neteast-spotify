@@ -6,6 +6,10 @@ The preflight and sync runtime both check the actual local clock. A scheduled jo
 
 Automatic checks compare the NetEase song IDs against the last complete successful batch, including misses. At least one new ID indicates a change. Reordering, duplicates and subsets produce `source-unchanged` with zero Spotify requests. The checkpoint and last success date are preserved. Matching uses the same NetEase response. If two genuine daily batches contain identical IDs, the system cannot distinguish them. A first run without a comparison uses the regular window.
 
+A valid write receipt binds the source date, playlist, available owner identity, source counts and ordered Spotify items. A date marker or a green job alone is insufficient. A current marker with missing or inconsistent evidence yields `receipt-unverified`. Reconcile the existing write before another replacement.
+
+See [delivery checks](releases.md) for the independent cloud and macOS channels. Pinned deployments only use a newer runtime after opt-in and validation. A runtime update does not rewrite the installed workflow.
+
 An active cooldown blocks both music providers. On expiry, a pending recovery can resume even after a same-day success. The owner's independent [morning check](daily-review.md) can request a non-forced catch-up for a specific date. The workflow rechecks the date and success both before installing dependencies and in the sync runtime. A late or duplicate review must skip, even with an expired pause. Check the `Synced ...` summary and encrypted report to verify a write.
 
 A batch fetched before midnight may finish across midnight within the 40-minute workflow lifetime. Its description, checkpoint and successful date keep the source day. A fetch that crosses midnight, a superseding day or an expired rollover stops with `source-date-changed`. A later morning still checks its own recommendations.

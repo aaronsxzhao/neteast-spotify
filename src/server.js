@@ -1,3 +1,4 @@
+import { successfulReceipt } from './receipt.js'
 import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -114,7 +115,7 @@ function publicStatus(dashboard = false) {
       coverUrl: '/assets/daily-relay-cover-citypop-no-text.jpg',
       coverApplied: Boolean(sync.coverUploadedAt && sync.coverUploadedForPlaylistId === sync.playlistId),
       coverUploadedAt: sync.coverUploadedAt,
-      lastSyncedDate: sync.lastSyncedDate,
+      lastSyncedDate: successfulReceipt(sync)?.date,
       lastRun: dashboard ? dashboardRun(sync.lastRun) : sync.lastRun,
       history: (sync.history || []).map((run) => ({
         ok: run.ok,

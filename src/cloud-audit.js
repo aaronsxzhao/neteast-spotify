@@ -3,7 +3,7 @@
 const textFields = new Set(['phase', 'result', 'reason', 'retryAt', 'date', 'lastSyncedDate', 'timezone'])
 const numberFields = new Set(['sourceCount', 'matchedCount', 'unmatchedCount', 'completedSongs', 'localHour', 'status', 'requests', 'cacheHits', 'retries', 'queryCount', 'catalogQueryCount', 'albumQueryCount', 'knownTrackQueryCount', 'queryBudget', 'stateReads', 'stateWrites', 'stateCreates'])
 const booleanFields = new Set(['force', 'recoveryOnly', 'recoveryPending', 'retryUnmatched', 'queryLimitsApplied', 'identityReviewRequired'])
-const reasons = new Set(['provider-cooldown', 'local-backoff', 'already-synced', 'before-daily-window', 'after-daily-window', 'source-date-changed', 'source-unchanged', 'invalid-review-request', 'run-budget', 'request-budget', 'transient-backoff', 'transient-retry'])
+const reasons = new Set(['provider-cooldown', 'local-backoff', 'already-synced', 'receipt-unverified', 'before-daily-window', 'after-daily-window', 'source-date-changed', 'source-unchanged', 'invalid-review-request', 'run-budget', 'request-budget', 'transient-backoff', 'transient-retry'])
 const failureKinds = new Set(['state-storage', 'provider-cooldown', 'safety-pause', 'program-error', 'authorization-required', 'provider-transient', 'provider-failure', 'unexpected-error'])
 const errorTypes = new Set(['Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError', 'EvalError'])
 

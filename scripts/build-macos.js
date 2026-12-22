@@ -24,7 +24,8 @@ await mkdir(path.join(app, 'Contents', 'MacOS'), { recursive: true })
 await mkdir(path.join(resources, 'runtime'), { recursive: true })
 // Explicit allowlist: never copy the working directory, .git, .data or user state.
 for (const entry of ['src', 'test', 'installer', 'scripts', '.github', 'package.json', 'pnpm-lock.yaml', 'docs', 'README.md']) {
-  await cp(path.join(root, entry), path.join(resources, entry), { recursive: true, filter: source => !source.includes('citypop-cover-prompt') })
+  await cp(path.join(root, entry), path.join(resources, entry), { recursive: true, filter: source => !source.includes('citypop-cover-prompt') &&
+    !/[/\\](?:catalog-review-|review-backlog|review-(?:[a-z]+\.js|(?:catchup|engine)\.test\.js)$|daily-review\.md$)/.test(source) })
 }
 await copyPortableDependencies(path.join(root, 'node_modules'), path.join(resources, 'node_modules'))
 // Share the existing UI, copying only the served frontend assets (no design sources).

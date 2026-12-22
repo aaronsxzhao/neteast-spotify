@@ -183,6 +183,10 @@ export class CloudStore {
     this.config = config
     // Reauthorizing or replacing the config resets persisted credentials to the new seed.
     this.seed = createHash('sha256').update(JSON.stringify(config)).digest('hex')
+    // A display change must not discard a rotated token or the write receipt.
+    // Full seed remains for compatibility with previously encrypted snapshots.
+    this.binding = createHash('sha256').update(JSON.stringify([config.spotifyClientId, config.spotifyRefreshToken,
+      config.spotifyScope || '', config.neteaseCookie, config.playlistId, config.timezone || DEFAULT_SETTINGS.timezone])).digest('hex')
     this.state = {
       settings: { ...DEFAULT_SETTINGS, spotifyClientId: config.spotifyClientId, neteaseCookie: config.neteaseCookie,
         playlistName: resolvePlaylistName(config.playlistName), playlistPublic: config.playlistPublic ?? false,
@@ -196,7 +200,7 @@ export class CloudStore {
 
   snapshot() {
     const { spotify, sync } = this.state
-    return { seed: this.seed, spotify: { refreshToken: spotify.refreshToken, scope: spotify.scope, retryAfterUntil: spotify.retryAfterUntil,
+    return { seed: this.seed, binding: this.binding, spotify: { refreshToken: spotify.refreshToken, scope: spotify.scope, retryAfterUntil: spotify.retryAfterUntil,
       requestTimes: spotify.requestTimes, retryNotBefore: spotify.retryNotBefore, pauseReason: spotify.pauseReason,
       transientFailures: spotify.transientFailures, budgetPolicyVersion: spotify.budgetPolicyVersion },
       sync: { ownerId: sync.ownerId, playlistId: sync.playlistId, playlistUrl: sync.playlistUrl, lastSyncedDate: sync.lastSyncedDate,
@@ -209,12 +213,18 @@ export class CloudStore {
     const encrypted = await this.remote.load({ readOnly })
     if (encrypted) {
       const saved = decryptState(encrypted, this.key)
-      if (saved.seed === this.seed) {
+      if (saved.seed === this.seed || saved.binding === this.binding) {
         this.state.spotify = saved.spotify
         this.state.sync = { ...this.state.sync, ...saved.sync }
         // The existing ciphertext is already our baseline. The first actual
         // reservation will still verify the remote write before a Spotify call.
-        this.persisted = JSON.stringify(this.snapshot())
+        if (saved.binding === this.binding && saved.seed === this.seed) this.persisted = JSON.stringify(this.snapshot())
+      } else {
+        // Even a legacy/config replacement may still be under a provider ban.
+        // Carry only safety data across identities, never credentials or songs.
+        for (const key of ['retryAfterUntil', 'retryNotBefore', 'requestTimes', 'pauseReason', 'transientFailures', 'budgetPolicyVersion']) {
+          if (saved.spotify?.[key] != null) this.state.spotify[key] = saved.spotify[key]
+        }
       }
     }
     if (!readOnly) await this.save()

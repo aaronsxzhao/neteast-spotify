@@ -1,16 +1,13 @@
+import { receiptDecision, successfulReceipt } from './receipt.js'
 import { dateInTimezone, hourInTimezone } from './config.js'
 import { classifySyncError } from './sync-errors.js'
 
 // Reports separate matches and misses. Reordering either list cannot prove
 // a refresh. Require every NetEase ID from the same playlist's last success.
 function previousBatch(status, today) {
-  const report = status.lastSuccessfulRun
-  if (!report?.ok || !report.date || report.date >= today || report.date !== status.lastSyncedDate ||
-    !status.playlistId || report.playlistId !== status.playlistId ||
-    !Array.isArray(report.matches) || !Array.isArray(report.unmatched)) return
-  const ids = [...report.matches.map(m => m?.source?.id), ...report.unmatched.map(s => s?.id)]
-  if (!ids.length || ids.length !== report.sourceCount || !ids.every(id => /^[1-9]\d*$/.test(id))) return
-  return new Set(ids.map(String))
+  const report = successfulReceipt(status)
+  if (!report || report.date >= today || report.date !== status.lastSyncedDate) return
+  return new Set([...report.matches.map(m => String(m.source.id)), ...report.unmatched.map(s => String(s.id))])
 }
 
 // Date-bound fallback requests can be delayed in the GitHub queue.
@@ -40,9 +37,9 @@ export function cloudGate({ spotify, settings, sync: status }, {
     return skip({ reason: spotify.pauseReason || 'local-backoff', retryAt: new Date(localRetryAt).toISOString() })
   }
   const recoveryPending = (Number.isFinite(retryAt) && retryAt > 0) || (Number.isFinite(localRetryAt) && localRetryAt > 0)
-  if (!force && (!recoveryPending || reviewDate) && (status.lastSyncedDate === today ||
-    (status.lastSuccessfulRun?.ok && status.lastSuccessfulRun.date === today))) {
-    return skip({ reason: 'already-synced' })
+  const receipt = receiptDecision(status, today)
+  if (!force && receipt && (receipt === 'receipt-unverified' || !recoveryPending || reviewDate)) {
+    return skip({ reason: receipt })
   }
   const automatic = !force && (scheduledTrigger || recoveryOnly || reviewDate)
   const previousIds = automatic && previousBatch(status, today)
@@ -111,6 +108,7 @@ export function cloudRunSummary(run) {
   if (!run.skipped) return `Synced ${run.matchedCount} of ${run.sourceCount} tracks for ${run.date}.` +
     (run.playlistItemCount > run.matchedCount ? ` Wrote ${run.playlistItemCount} Spotify items including split tracks.` : '') +
     (run.alternateVersionCount ? ` Includes ${run.alternateVersionCount} alternate versions by the same artists.` : '')
+  if (run.reason === 'receipt-unverified') return 'Unverified same-day write. Check the destination and the saved receipt before attempting another write.'
   if (run.reason === 'provider-cooldown') return `Waiting for provider cooldown until ${run.retryAt}; no music-provider requests made. A morning check can resume after expiry.`
   if (run.reason === 'before-daily-window') return 'Before 07:00 local time, checks start at 06:00 only with a complete prior-day report. No music-provider requests made.'
   if (run.reason === 'after-daily-window') return 'The morning sync window ended at noon. No music-provider requests made.'

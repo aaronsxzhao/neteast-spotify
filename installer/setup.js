@@ -109,9 +109,10 @@ function renderVersions(data) {
   const lastRuntime = data.cloud?.lastRuntime?.version
   $('build-version').textContent = `当前安装包 ${data.build.version}${data.deployed ? ` · 云端已部署 ${installed}` : ''}${lastRuntime ? ` · 上次同步使用 ${lastRuntime}` : ''}`
   const latest = versions?.latestVersion
-  const cloudLabel = data.deployed && latest
+  const cloudLabel = data.deployed && versions?.latestCloudVersion
     ? versions.followReleases ? ' · 云端自动更新已开启' : versions.cloudUpdateAvailable ? ' · 有可用云端更新' : ' · 云端未发现更新' : ''
-  $('release-version').textContent = latest ? `最新发布 ${latest}${cloudLabel}` : ''
+  $('release-version').textContent = [latest && '最新安装包 ' + latest,
+    versions?.latestCloudVersion && '最新云端 ' + versions.latestCloudVersion + cloudLabel].filter(Boolean).join(' · ')
   $('installer-download').hidden = !versions?.appUpdateAvailable
   if (versions?.installerUrl) $('installer-download').href = versions.installerUrl
 }
@@ -195,14 +196,14 @@ bind('check-versions', async () => {
   $('upgrade-follow-releases').checked = versions.followReleases
   checkedFollowSetting = true
   renderVersions(current)
-  if (!versions.latestVersion) notice('暂时没有可用的发布版。')
+  if (!versions.latestVersion && !versions.latestCloudVersion) notice('暂时没有可用的发布版。')
 })
 $('upgrade-follow-releases').addEventListener('change', () => {
   checkedFollowSetting = true
   if (current) renderVersions(current)
 })
 async function upgradeCloud(latest) {
-  const version = latest ? versions.latestVersion : current.build.version
+  const version = latest ? versions.latestCloudVersion : current.build.version
   const followReleases = checkedFollowSetting ? $('upgrade-follow-releases').checked : undefined
   const consent = confirm(`将云端程序更新到 ${version}？账号、歌单和同步进度保留。${followReleases ? '以后云端会自动检查并使用已验证的新版本。' : ''}`)
   if (!consent) return

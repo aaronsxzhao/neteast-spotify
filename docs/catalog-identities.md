@@ -2,6 +2,20 @@
 
 这里只记录公开曲目元数据与身份依据，不包含账号、Cookie、令牌或密钥。公开页面存在不代表当前账号所在地区可播放；每次真实同步仍经过 Spotify 可播放性与匹配检查。
 
+## 跨语言署名与日文姓名空格
+
+艺人名称统一处理汉字、平假名和片假名之间的空格。下面的署名依据只验证身份，版本、时长和市场可播性仍需独立判断。
+
+| 曲目 | 署名 | 发行依据 |
+|---|---|---|
+| アンビバレンス | すりぃ and 相沢 / THREEE and Aizawa | [Official recording](https://www.youtube.com/watch?v=cTfeVzAGQqs), [Sony](https://www.sonymusic.co.jp/artist/THREEE/profile/), [release listing](https://volt.fm/track/495105957/%E3%82%A2%E3%83%B3%E3%83%93%E3%83%90%E3%83%AC%E3%83%B3%E3%82%B9-by-threee). 仅对这首歌的完整双人署名生效。 |
+| SUN DAY | 平井 大 / HIRAIDAI | [Artist's release announcement](https://hiraidai.com/news/detail.html?id=1121) for THE GIFT |
+| Монополия | монеточка / Monetochka | [Recording](https://www.youtube.com/watch?v=v2B7YcEi8Lk) and [album credits](https://the-flow.ru/releases/monetochka-albom-2024) |
+| ベルガモット | 友成空 / TOMONARI SORA | [Avex discography](https://avex.jp/tomonarisora/discography/detail.php?id=1020802) |
+| 深呼吸 | ハナレグミ / Hanare Gumi | [Victor](https://www.jvcmusic.co.jp/-/Discography/A018799/VICL-37175.html) and [artist announcement](https://www.hanaregumi.jp/news/4617) |
+| 雨の中の噴水 | 須藤薫 / Kaoru Sudo | DROPS, track 10. [Track listing](https://s.awa.fm/track/814cac409b67cd156115) and [Sony](https://www.sonymusic.co.jp/artist/KaoruSudo/discography/buy/MHCL-1143) |
+| Cult. | なとり / natori | [Official recording](https://www.youtube.com/watch?v=GQrppVgwz5o) |
+
 ## 2026-12-10 演唱署名和带语言说明的译名
 
 - 早去早回、最愛、魅せられて的网易云署名分别对应 Kit Chan、Yoshie Kashiwabara 和 Judy Ongg。对应关系可用于同一艺人的其他录音，仍由标题、时长及版本检查决定匹配。[早去早回](https://open.spotify.com/track/7oqV65wcgvN415ya7U4JHD) · [柏原芳恵的精选专辑](https://www.universal-music.co.jp/kashiwabara-yoshie/products/upcy-90260/) · [翁倩玉的原唱版本](https://open.spotify.com/track/31U2m8Be837hHE5RqtWEKf)

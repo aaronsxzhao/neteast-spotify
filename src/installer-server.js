@@ -1,3 +1,4 @@
+import { successfulReceipt } from './receipt.js'
 import { createServer } from 'node:http'
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -44,9 +45,9 @@ export async function createInstallerServer({ directory, origin = APP_ORIGIN, se
   let manualProgress = { status: 'idle', message: '' }
   const manualStatus = () => {
     const { sync, spotify } = store.state
-    const run = sync.lastSuccessfulRun
+    const run = successfulReceipt(sync)
     return { ...manualProgress, available: localSyncAllowed(store.state), playlistUrl: sync.playlistUrl,
-      lastSyncedDate: sync.lastSyncedDate, matchedCount: run?.matchedCount, sourceCount: run?.sourceCount,
+      lastSyncedDate: run?.date, matchedCount: run?.matchedCount, sourceCount: run?.sourceCount,
       unmatchedCount: run?.unmatchedCount, alternateVersionCount: run?.alternateVersionCount,
       completedSongs: manualProgress.status === 'running' && manualProgress.phase === 'netease-fetch' ? 0 : sync.checkpoint?.completed || 0,
       pending: Boolean(sync.checkpoint),

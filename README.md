@@ -4,7 +4,7 @@
 
 每天更新同一张歌单，保留网易云的歌曲顺序；优先匹配相同录音，未命中时再检查同一歌手的其他版本。不下载音频，不搬运音乐文件。
 
-[下载安装包](https://github.com/aaronsxzhao/neteast-spotify/releases) · [完整安装指引](docs/friend-installer.md) · [云端运行与故障排查](docs/github-actions.md)
+[下载安装包](https://github.com/aaronsxzhao/neteast-spotify/releases?q=macOS) · [完整安装指引](docs/friend-installer.md) · [云端运行与故障排查](docs/github-actions.md)
 
 > 请使用 **v1.1.0-beta.2 或更新版本**。beta.1 的 Mac 包存在依赖打包缺陷，会导致网易云扫码报错；新版已修复，并在打包后实际检查网易云模块加载与二维码生成。
 
@@ -12,7 +12,7 @@
 
 当前提供 **macOS Apple Silicon 内测版**，适用于 M 系列芯片、macOS 13 或更新系统。Intel Mac 和 Windows 暂无已验证的安装包。
 
-1. 在 [Releases](https://github.com/aaronsxzhao/neteast-spotify/releases) 下载附带的 **macOS arm64 ZIP 安装包**，不要选自动生成的 `Source code`。
+1. 在 [Releases](https://github.com/aaronsxzhao/neteast-spotify/releases?q=macOS) 下载附带的 **macOS arm64 ZIP 安装包**，不要选自动生成的 `Source code`。
 2. 解压，将 `Daily Relay.app` 放到“应用程序”或自己的文件夹，然后双击。
 3. 浏览器会自动打开安装界面。按顺序连接网易云、Spotify，再确认一次 GitHub 授权。
    两个音乐账号连接好后，已可点击账号卡片下方的 **“立即同步一次”**，不需要 GitHub。首次运行会确认创建或替换专用歌单；本机同步期间请保持 App 运行。
@@ -128,16 +128,15 @@ GitHub 官方 CLI 需要仓库和工作流权限，授权范围可能覆盖你�
 - 网易云每日推荐使用社区维护的 `@neteasecloudmusicapienhanced/api`，不是网易云官方开放 API，接口变化、地区或 IP 限制可能导致失败。
 - 音乐授权会失效。安装版请使用“重新连接账号”，由助手先暂停云端再更新凭证，避免本机与云端令牌冲突。
 - 当前验证包含自动化回归测试、空白账号隔离、安装包启动、重复打开、包内网易云模块加载与二维码生成检查。**这不等同于每个朋友的真实账号已通过完整云端同步验收。**
-- 当前安装包为内测版本。主分支每次推送都会自动验证、打包并发布对应提交的新包；失败不会发布。不会静默更新朋友的电脑或仓库，老用户升级步骤见下节。
+- macOS 安装包为未公证内测版。维护仓库推送到 main 后，先在 Linux 上验证发布云端程序，再在 Mac 上打包。两个渠道的最新版本可能不同。
 
 ## 更新安装包和已有云端程序
 
-1. 从 [Releases](https://github.com/aaronsxzhao/neteast-spotify/releases) 下载最新发布条目的 ZIP；核对条目的源码提交号，不选 `Source code`。自动包标为内测版，版本格式为 `1.2.0-build.<运行号>.<尝试号>`。
-2. 在旧页面点击 **“退出安装助手”**，然后打开新版 App。仅关浏览器不会退出旧服务；不要删除 `Library/Application Support/Daily Relay`，账号配置会复用。
-3. 已部署的用户点击 **“用此安装包更新云端程序”** 并确认。不需要重连音乐账号或手工进入 GitHub。
-4. 更新只替换程序管理的文件，保留 Git 历史、其他用户文件、Secrets、加密状态、歌单与封面。不清除 Spotify 冷却、不自动发起音乐同步。若同步正在运行，更新会停止并保持定时暂停，等任务结束再更新，之后按提示恢复。
+1. 打开「检查更新」，分别查看最新云端程序、最新安装包、已部署版本和上次同步使用的版本。
+2. 选择「应用最新发布版」更新自己的云端部署。勾选「允许云端自动使用新版本」并确认后，云端在需要同步时检查并验证新版本。下载或验证失败会回退到通过测试的已安装版本。关闭自动更新时按已部署版本运行。
+3. 首次升级旧助手或更新 Mac 本地功能时，下载 [macOS 安装包](https://github.com/aaronsxzhao/neteast-spotify/releases?q=macOS) 的 arm64 ZIP。退出旧助手再打开新版，保留本机配置。旧部署需再确认一次云端升级，才能使用独立的云端更新渠道。
 
-新安装直接部署当前安装包内的代码。已部署用户只换 App **不会自动更新云端代码**，必须确认第 3 步；旧包需要先下载含该按钮的新包。没有静默下载或执行远程代码的后台更新器。
+云端程序更新保留用户账号、加密状态、歌单、封面和冷却。更新本身不会触发同步，也不会静默替换 Mac App 或其他人的仓库。
 
 维护者发布流程与失败处理见 [发布流程](docs/releases.md)。
 

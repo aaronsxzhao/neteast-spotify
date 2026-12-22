@@ -9,7 +9,7 @@ function fixture() {
   const remote = { text: null, async load() { return this.text }, async save(text) { this.text = text } }
   const store = new CloudStore(config, 'a1'.repeat(32), remote)
   const calls = []
-  const source = { name: 'A Specific Test Track', ar: [{ name: 'Test Artist' }], dt: 200000 }
+  const source = { id: 44, name: 'A Specific Test Track', ar: [{ name: 'Test Artist' }], dt: 200000 }
   const spotify = {
     async searchTracks() { calls.push('search'); return [{ id: 'test', uri: 'spotify:track:test', name: source.name, artists: source.ar, duration_ms: source.dt }] },
     async replacePlaylist() { calls.push('replace') },
@@ -60,7 +60,7 @@ test('expired cooldown recovers once and persists clearance across fresh runners
 test('pending recovery still runs after an earlier same-day success, including at exact expiry', async () => {
   const now = new Date('2026-09-09T01:28:55Z')
   const calls = []
-  const sync = { store: { state: { settings: { timezone: 'Asia/Shanghai' }, spotify: { retryAfterUntil: now.getTime() }, sync: { lastSyncedDate: '2026-09-09' } } },
+  const sync = { store: { state: { settings: { timezone: 'Asia/Shanghai' }, spotify: { retryAfterUntil: now.getTime() }, sync: policyFixture().state.sync } },
     async run(options) { calls.push(options); return { ok: true } } }
   await runCloudSync(sync, { recoveryOnly: true }, now)
   assert.deepEqual(calls, [{ scheduled: false, requireExistingPlaylist: true, rejectEmptyMatches: true }])
@@ -82,7 +82,9 @@ test('failed recovery retains pending state for the next check', async t => {
 
 function policyFixture(lastSyncedDate = '2026-09-09', timezone = 'Asia/Shanghai') {
   const calls = []
-  const state = { settings: { timezone }, spotify: {}, sync: { lastSyncedDate } }
+  const state = { settings: { timezone }, spotify: {}, sync: { lastSyncedDate, playlistId: 'daily',
+    lastSuccessfulRun: { ok: true, playlistId: 'daily', date: lastSyncedDate, sourceCount: 1, matchedCount: 1,
+      matches: [{ source: { id: 1 }, spotify: { id: 'a' } }], unmatched: [] } } }
   return { calls, state, sync: { store: { state }, async run(options) { calls.push(options); return { matchedCount: 1 } } } }
 }
 
@@ -96,7 +98,7 @@ test('a delayed morning schedule makes no provider calls before the next day’s
 
   const morning = await runCloudSync(f.sync, options, new Date('2026-12-02T23:00:00Z'))
   assert.equal(morning.matchedCount, 1)
-  assert.deepEqual(f.calls, [{ scheduled: true, requireExistingPlaylist: true, rejectEmptyMatches: true }])
+  assert.deepEqual(f.calls, [{ scheduled: true, requireExistingPlaylist: true, rejectEmptyMatches: true, previousIds: new Set(['1']) }])
 })
 
 test('expected safety pause has an explicit pending result, not success or generic failure', async () => {
@@ -115,7 +117,7 @@ test('quarter-hour catch-up runs at 07:00 and later, including the previous UTC 
   for (const time of ['2026-09-09T23:00:00Z', '2026-09-09T23:05:00Z', '2026-09-10T00:00:00Z', '2026-09-10T03:35:00Z', '2026-09-10T03:59:59Z']) {
     const f = policyFixture()
     assert.equal((await runCloudSync(f.sync, { recoveryOnly: true }, new Date(time))).matchedCount, 1)
-    assert.deepEqual(f.calls, [{ scheduled: true, requireExistingPlaylist: true, rejectEmptyMatches: true }])
+    assert.deepEqual(f.calls, [{ scheduled: true, requireExistingPlaylist: true, rejectEmptyMatches: true, previousIds: new Set(['1']) }])
   }
 })
 
@@ -175,7 +177,7 @@ function withYesterday(f, date) {
   sync.lastSyncedDate = date
   sync.lastSuccessfulRun = {
     ok: true, date, sourceCount: 3, playlistId: sync.playlistId,
-    matches: [{ source: { id: 11 } }, { source: { id: 22 } }], unmatched: [{ id: 33 }],
+    matchedCount: 2, matches: [{ source: { id: 11 }, spotify: { id: 'a' } }, { source: { id: 22 }, spotify: { id: 'b' } }], unmatched: [{ id: 33 }],
   }
   return f
 }
@@ -230,6 +232,8 @@ test('source verification fails closed on malformed new IDs, and active cooldown
   assert.equal((await runCloudSync(f.sync, { scheduledTrigger: true }, now)).reason, 'provider-cooldown')
   assert.deepEqual(f.calls, [])
   delete f.store.state.spotify.retryAfterUntil
+  const original = f.sync.getRecommendations
+  f.sync.getRecommendations = async () => (await original()).map(song => ({ ...song, id: null }))
   await assert.rejects(runCloudSync(f.sync, { scheduledTrigger: true }, now), /Invalid NetEase recommendation IDs/)
   assert.deepEqual(f.calls, ['netease'])
   assert.equal(f.store.state.sync.lastSyncedDate, '2026-12-14')
@@ -246,6 +250,8 @@ test('morning fallback ignores stale jobs, conflicts and late successes even aft
   assert.equal((await runCloudSync(f.sync, { reviewDate }, now)).reason, 'local-backoff')
   f.store.state.spotify.retryNotBefore = now.getTime()
   f.store.state.sync.lastSyncedDate = reviewDate
+  f.store.state.sync.lastSuccessfulRun = policyFixture(reviewDate).state.sync.lastSuccessfulRun
+  f.store.state.sync.lastSuccessfulRun.playlistId = config.playlistId
   assert.equal((await runCloudSync(f.sync, { reviewDate }, now)).reason, 'already-synced')
   assert.deepEqual(f.calls, [])
 })

@@ -1,25 +1,13 @@
 // Owner's local review only. Keep the dispatch target fixed to this repository.
-import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { decryptState } from '../src/cloud-state.js'
 import { cloudGate, inMorningWindow } from '../src/cloud-policy.js'
 import { dateInTimezone } from '../src/config.js'
 
-const repository = 'aaronsxzhao/neteast-spotify'
-const workflow = 'repos/' + repository + '/actions/workflows/daily-sync.yml'
-const timezone = 'Asia/Shanghai'
-
-function api(path, body) {
-  const args = body ? ['--method', 'POST', '--input', '-'] : []
-  const output = execFileSync(process.env.DAILY_RELAY_GH_PATH || 'gh', ['api', '--hostname', 'github.com', path, ...args], {
-    encoding: 'utf8', stdio: 'pipe', timeout: 30_000, maxBuffer: 8_000_000,
-    input: body && JSON.stringify(body),
-  })
-  if (!body) return JSON.parse(output)
-}
+import { snapshot } from './review-workspace.js'
+import { api, checkLogin, readDestination, repository, workflow, timezone } from './review-context.js'
 
 export function reviewCatchup({ date, owner, playlist, dispatch = false },
   { request = api, directory = '.data', now = () => new Date() } = {}) {
@@ -27,19 +15,12 @@ export function reviewCatchup({ date, owner, playlist, dispatch = false },
   if (date !== dateInTimezone(timezone, clock) || !inMorningWindow(timezone, clock)) {
     return { reason: 'outside-review-window' }
   }
-  if (!owner || !playlist || request('user').login !== repository.split('/')[0]) throw Error('Wrong identity')
+  checkLogin(request)
   if (request(workflow).state !== 'active') return { reason: 'workflow-disabled' }
   const runs = request(workflow + '/runs?branch=main&per_page=100').workflow_runs
   if (runs.some(run => run.status !== 'completed')) return { reason: 'workflow-busy' }
 
-  const file = request('repos/' + repository + '/contents/state.enc?ref=daily-relay-state')
-  const read = name => readFileSync(join(directory, name), 'utf8').trim()
-  const cloud = decryptState(Buffer.from(file.content, 'base64').toString(), read('DAILY_RELAY_STATE_KEY.txt'))
-  const local = JSON.parse(read('state.json'))
-  if (local.spotify.profile?.id !== owner || local.sync.playlistId !== playlist ||
-    cloud.sync.playlistId !== playlist || (cloud.sync.ownerId && cloud.sync.ownerId !== owner) ||
-    (cloud.sync.lastSuccessfulRun && cloud.sync.lastSuccessfulRun.playlistId !== playlist)) throw Error('Wrong destination')
-
+  const { cloud, local } = readDestination({ owner, playlist }, request, directory)
   for (const { sync, spotify } of [cloud, local]) {
     const gate = cloudGate({ sync, spotify, settings: { timezone } }, { reviewDate: date }, now())
     if (gate.skipped) return { reason: gate.reason, retryAt: gate.retryAt }
@@ -70,6 +51,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const { values } = parseArgs({ options: {
       date: { type: 'string' }, owner: { type: 'string' }, playlist: { type: 'string' }, dispatch: { type: 'boolean' },
     } })
+    if (values.dispatch) {
+      const local = snapshot()
+      if (local.branch !== 'main' || local.files.length || local.head !== api('repos/' + repository + '/git/ref/heads/main').object.sha) {
+        throw Error('Catch-up requires a clean, current main')
+      }
+    }
     const result = reviewCatchup(values)
     console.log(JSON.stringify(result))
     if (result.reason === 'dispatch-unconfirmed') process.exitCode = 1

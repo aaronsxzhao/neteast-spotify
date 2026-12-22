@@ -1,57 +1,44 @@
-# Daily review procedure
+# 每日复核
 
-Review every source track missing from the latest successful report for the Beijing date. First verify the report date, playlist ID and account identity. If no successful report exists, diagnose that run before calling anything a catalog miss.
+以北京时间、任务指定的 GitHub 登录、Spotify 用户 ID 和歌单 ID 为准。全程遵守 [AGENTS.md](../AGENTS.md)。以下命令在项目根目录运行。GitHub CLI 可通过 DAILY_RELAY_GH_PATH、已验证的本机工具清单或 PATH 提供。
 
-Complete evidence gathering for the entire missing-track list before editing the matcher. Reuse saved candidates first. For each source, check original and translated titles, credited artists and aliases, official releases, album track lists and acceptable recordings by the same primary artist. A public catalog entry does not establish availability for AaronZ.
+## 入口与收尾
 
-Record one conclusion per source, with candidate IDs and supporting evidence where available. Distinguish verified recording identity, verified unavailability, unresolved retrieval and checks deferred by rate limits. Do not infer catalog absence from an empty search, or mark the whole review complete with unexamined tracks remaining.
+每次选一个唯一的 RUN 标识。开始时执行 `node scripts/review-workspace.js start RUN`，所有出口执行 `node scripts/review-workspace.js finish RUN`。脚本记录分支、HEAD 和含暂存及未跟踪文件的状态。退出码 2 表示需核查差异。非 main 或相关工作有冲突时只读调查。勿动既有文件、分支、worktree 或并发修改。不要为清理工作区提交无关内容。报告未解决的差异和未推送提交。
 
-Use existing request safety for any authenticated check. Verify `/me`, inspect local and cloud cooldown state, set a small explicit request cap, retain pacing and stop on 429. Do not use a browser account of unknown identity. Do not relax identity or language/version checks to improve the reported match rate.
+工作目录为 `.data/catalog-review/records/`。工作清单是其中的 `review-backlog.json`。缺失或损坏时核实最近完整备份、条数与时间，禁止以 docs 中的旧快照覆盖。遇到 review.lock，先核查进程和已预留请求。私有证据、队列和日报都留在本机。
 
-After every miss has a documented conclusion, implement only supported fixes as one review batch. Add positive and negative regressions, replay all previously confirmed songs and run the full suite. Stage only related files, commit and push normally to main, then verify the remote SHA. If there is no matching change justified by evidence, say so; do not manufacture aliases or pointers. Retain useful evidence and regression coverage. Report failures or conflicts without forcing a push.
+## 早晨
 
-Report actual imported count separately from candidate recovery or offline test coverage. Include every unresolved song and the checked scope. The evening review never dispatches a sync. Preserve the playlist title, visibility and cover.
-
-Break down the outstanding count by evidence. Separate unexamined sources, searched sources with no verified recording, identity conflicts, and verified releases with account restrictions. A restricted excerpt does not establish a restriction on a full recording. Preserve the excerpt as a lead and keep the full recording open. Identify which checks used saved availability and which were fresh. Use ISRC, disc and track numbers when supplied, without inferring the track position from a search ranking.
-
-For a reviewed split release, count one source match only when both adjacent tracks pass the checks in order. Compare playlist length to `playlistItemCount` (or `matchedCount` on older reports). Include `additionalTracks` when comparing Spotify IDs. A verified playable pair with a successful offline replay is a recovery, never an import until a successful write report confirms it.
-
-## Morning catch-up for the owner
-
-The local Codex check is independent of GitHub's scheduled event. It checks at 07:12, 08:12, 09:12, 10:12 and 11:12 Beijing time. It can submit at most one date-bound workflow dispatch per day. Only the morning check may use this fallback. The 18:30 review stays read-only for Spotify.
-
-Use the GitHub CLI on PATH or set `DAILY_RELAY_GH_PATH` to the verified CLI. This invocation is read-only.
+仅 07:00 至 11:59 允许执行以下命令。使用当天日期和任务提供的目标。
 
 ```sh
-node scripts/review-catchup.js --date YYYY-MM-DD --owner SPOTIFY_USER_ID --playlist PLAYLIST_ID
+node scripts/review-catchup.js --date YYYY-MM-DD --owner OWNER --playlist PLAYLIST --dispatch
 ```
 
-For the morning task, add `--dispatch` only if today's successful report is missing. Both the local helper and the runner reject requests outside 07:00–11:59 or for another date. The helper verifies the owner's GitHub account, local Spotify identity, destination playlist, workflow status, pending runs, and local and cloud pauses. It reserves the daily attempt under `.data/catalog-review/records/` before the POST. Keep that reservation even if the response is lost. Check active runs and verify the encrypted report before counting a success. This fallback needs the local Codex task and CLI access. A submitted request still depends on GitHub runner availability.
+去掉 --dispatch 可预检。正式提交要求 main 干净且与远端一致。已成功、凭证异常、回执矛盾、运行中、暂停、过期或已预留时不重复提交。提交超时保留当天预留。等待在途运行，按加密回执核实结果。最后一次检查仍未完成时报告运行链接、原因和最早可重试时间。禁止强制或晚间补跑。
 
-## Carry unfinished work forward
+## 晚间
 
-Share the 50-request allowance across all batches of one review. Before launching a follow-up plan, set its numeric `priorRequests` to the cumulative HTTP count from earlier batches, including authentication, retries and any direct public Spotify page reads. The CLI deducts this count before the first request. It defaults to zero for a new review. Stop at 50 and record unfinished leads for the next review.
+```sh
+node scripts/review-engine.js --owner OWNER --playlist PLAYLIST --apply
+node scripts/review-delivery.js
+```
 
-`.data/catalog-review/records/review-backlog.json` is the private working queue. Keep reports and evidence there alongside it. Leave the legacy snapshot in `docs/` unchanged. Merge today's misses into it instead of replacing yesterday's list. Keep source metadata, dates, evidence, recording-identity result, account-market result, blocking deadline and next action. A cached offline match does not close an entry. A public album link is a release lead, not a verified track. Checked unavailable releases do not prove all releases unavailable.
+去掉 --apply 仅预览。GitHub 不可用时可用 --offline 分析私有历史，不能据此确认当天同步。按写入报告核对来源数、条目数和顺序。回执缺失或不一致时先查 Actions 和 DAILY_RELAY_AUDIT，区分未触发、在途、跳过、冷却、失败和结果未知。继续安全的离线工作。不得用上次写入代替今天。
 
-For a bounded read-only batch, prepare a plan with `accountId`, `playlistId` and `jobs` (`track`, `album`, `search`). Run `node scripts/review-catalog.js PLAN.json PROGRESS.json`. Store private operational files under `.data/catalog-review/records/`. The runner checks `/me` and playlist ownership, uses the normal persistent request guard, caps each run at 50 HTTP requests with eight-second spacing, and atomically saves completed request evidence. It never writes a playlist or dispatches sync. Resume the same plan/progress after a permitted deadline to avoid repeating completed requests. Preserve original `checkedAt` timestamps; cached availability is not fresh availability. An album with more than its embedded first page remains in `albumPagesPending` and requires explicit follow-up. `requestPlanComplete` means only that the planned requests finished; it is never a claim that every source has a correct candidate.
+逐首核对全部漏歌、已导入的低置信度署名和用户纠错，再追踪有新线索的历史条目。先复用已存候选，再查译名、署名、发行资料、曲序和 ISRC。优先处理误配。记录证据、受限范围、未完成原因和下一步。片段受限不能推断整首受限。公共链接不能证明账号可播。不得自动从打分生成身份映射。
 
-Network failures must retain a controlled error code and endpoint category from `spotify.lastNetworkError`. Distinguish DNS, connect/body timeout, certificate, authentication, HTTP5xx and Spotify429. Never save raw exception messages, headers, tokens or full request URLs. Diagnose connectivity before spending more catalog budget. Do not erase cooldown or backoff. When blocked, retain partial work and explicitly mark the overall review incomplete; resume the pending work rather than starting a new list.
+在工作目录保存 JSON 数组，用 --decisions 文件名.json 配合 --apply 归档。每条含 date、sourceId、candidateId、verdict、evidence 和可选 next。verdict 可为 verified-identity、wrong-track、wrong-artist、alternate-version、restricted、lead、unresolved。无候选时用 unresolved，省略 candidateId 并给出 next。决策保留历史，不会写入歌单。相同输入重复执行不会复制记录。
 
-## Measure general repairs
+### 只读 Spotify 查询
 
-Group verified failures by retrieval, title metadata, artist identity, edition/language, availability or source/target structure. Prefer rules that work across unrelated songs. Add a real motivating case, a second independent/synthetic positive case, and near-miss negatives. Measure request counts with bounded mock retrieval and replay all saved confirmed fixtures. Report general algorithm changes separately from individual artist aliases or catalog pointers. Never claim an offline test or a request-completed flag is an actual import.
+只在有新证据或需要核对实际歌单时运行 `node scripts/review-catalog.js PLAN.json PROGRESS.json`。两个路径均须指向工作目录内不同文件。计划含 accountId、playlistId 和 jobs 数组。每项用 track 或 album 加 id，或 search 加 query。继续专辑页时使用进度里的 albumOffsets，显式提供同一 album 的 id 和 offset。readback 为 true 时先核对完整有序 ID，含分段。顺序或数量不符立即调查。不可将之前的读取当作本次验证。
 
-Commit and push only after the scoped full regression passes. If verification is interrupted, reliable partial changes can be retained, but do not call the entire review complete. For an explicitly requested full backlog batch, finish that batch or clearly retain its pending status and continuation; do not silently downgrade the task to a daily spot check.
+每日上限 50 次，间隔至少 8 秒。每次 HTTP 发送前持久预留，包含授权、重试和跨进程续查。计划 priorRequests 表示已用总数，须包含工具外的 Spotify 访问，不能重置。预算不足时仅离线。先核实本地和云端冷却、/me 和歌单所有者。429、授权失败或额度耗尽时停止。临时失败按既有退避最多续两轮、总计一小时，重启沿用同一进度。只保留脱敏状态码、时间、操作和网络分类。不要推测 502 来源。
 
-## Required evidence-to-fix completion
+## 验证与交付
 
-For each independently confirmed matching/retrieval defect, finish the same review cycle: reproduce → classify cause → implement a reusable rule or clearly identify an evidence-only lookup row → add real positives and close negatives → measure per-song request count → replay all historical confirmed fixtures → full suite → commit/push and remote SHA. A findings-only report is not completion when an evidenced fix is feasible. Do not invent a code change for regional restrictions or unconfirmed identity.
+有证据的缺陷当轮修复，加入正反例并比较每曲成本。验证完整录音、艺人、语言、版本与可播性。运行不带 --apply 的复核回放、`node scripts/benchmark-matcher.js`、`node scripts/benchmark-matcher.js --pool`、`node --test test/*.test.js` 和 `node scripts/verify-cloud-payload.js`。调查回退，测试失败或有冲突则保留现场。没有可靠修复就不提交。
 
-The reviewed-recording mechanism in `src/reviewed-recordings.js` permits complete, independently verified source/target identity snapshots. Require current target metadata to match its fingerprint and current availability to be checked by the normal adapter. Do not automatically add rows from scorer output. Full-roster/source-album/source-duration guards must survive future refactors. In reports, call curated correspondences evidence rows; distinguish them from a general transliteration or identity algorithm.
-
-## Automatic continuation and5xx diagnostics
-
-Use the default `scripts/review-catalog.js` wrapper. For transient-backoff it persists progress, waits until the existing deadline in≤30second slices, and automatically starts at most two fresh review cycles within a60minute window. Same client/budget and saved completed jobs survive; reverify identity and owner each time. Do not clear RequestSafety state or immediately replay a tokenPOST. On429/auth/budget exhaustion or a deadline beyond this bound, stop and retain the next action for the next scheduled run. Automatic continuation works while the CLI process is alive; reopening after process exit resumes persisted progress through the scheduled review.
-
-Inspect `spotify.lastHttpError` / CLI statistics / sanitized cloud diagnostic for5xx. Use status, operation, timestamp, gateway categories, response type and validated request IDs; never print response bodies or arbitrary headers. Do not attribute a502 to Spotify versus an intermediary without supporting evidence. A later successful run does not retroactively identify an earlier gateway failure.
+仅推送本轮脱敏技术改动到 aaronsxzhao/neteast-spotify 的 main，核对远端 SHA 和 [两个发布渠道](releases.md)。报告实际写入比例、所有漏歌与误配结论、历史进展、已验证可播和离线可恢复数量、请求成本、测试与交付。对有阻塞的部分保留待办，避免逐日重复同一查询。

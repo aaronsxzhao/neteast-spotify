@@ -12,7 +12,12 @@ export function reviewJobKey(job) {
   if (!['track', 'album', 'search'].includes(job?.type)) throw Error('Invalid review job type')
   if (job.type !== 'search' && !/^[A-Za-z0-9]{22}$/.test(job.id || '')) throw Error('Invalid catalog ID')
   if (job.type === 'search' && (typeof job.query !== 'string' || !job.query.trim() || job.query.length > 400)) throw Error('Invalid review query')
-  return createHash('sha256').update(JSON.stringify([job.type, job.type === 'search' ? job.query : job.id])).digest('hex')
+  const parts = [job.type, job.type === 'search' ? job.query : job.id]
+  if (job.offset !== undefined) {
+    if (job.type !== 'album' || !Number.isSafeInteger(job.offset) || job.offset < 1 || job.offset > 10000) throw Error('Invalid album offset')
+    parts.push(job.offset)
+  }
+  return createHash('sha256').update(JSON.stringify(parts)).digest('hex')
 }
 function trackMetadata(t) {
   // Retain release evidence for later checks without saving arbitrary
@@ -26,11 +31,13 @@ function trackMetadata(t) {
     artists: t.artists?.map(a => ({ id: a.id, name: a.name })),
     album: t.album && { id: t.album.id, name: t.album.name } }
 }
-export async function runCatalogReview(client, { accountId, playlistId, jobs, progress = {}, save = async () => {} }) {
+export async function runCatalogReview(client, { accountId, playlistId, jobs, expectedIds, progress = {}, save = async () => {} }) {
   if (typeof accountId !== 'string' || !accountId.trim() || !/^[A-Za-z0-9]{22}$/.test(playlistId)) {
     throw Error('Expected an account and playlist for review')
   }
   for (const job of jobs) reviewJobKey(job)
+  // A previous readback stays historical if this attempt fails identity checks.
+  if (expectedIds) delete progress.readback
   if (progress.accountId && progress.accountId !== accountId) throw Error('Review account changed')
   if (progress.playlistId && progress.playlistId !== playlistId) throw Error('Review playlist changed')
   Object.assign(progress, { accountId, playlistId })
@@ -45,6 +52,21 @@ export async function runCatalogReview(client, { accountId, playlistId, jobs, pr
     progress.requestPlanComplete = false
     progress.verifiedAt = new Date().toISOString()
     progress.playlist = { id: playlist.id, name: playlist.name, total: playlist.items?.total }
+    if (expectedIds) {
+      if (!Array.isArray(expectedIds) || !expectedIds.length || !expectedIds.every(id => /^[a-zA-Z0-9]{22}$/.test(id))) throw Error('Invalid report IDs')
+      const observed = []
+      const total = playlist.items?.total
+      if (!Number.isSafeInteger(total) || total < 0) throw Error('Missing playlist total')
+      while (observed.length < total && total === expectedIds.length) {
+        const page = await client.request('/playlists/' + playlistId + '/items?limit=50&offset=' + observed.length)
+        if (!page.items?.length || page.offset !== observed.length || page.total !== total) throw Error('Incomplete playlist page')
+        observed.push(...page.items.map(row => (row.item || row.track)?.id ?? null))
+      }
+      progress.readback = { at: progress.verifiedAt, total, observed, expectedIds,
+        exact: total === expectedIds.length && observed.length === total && observed.every((id,i) => id === expectedIds[i]) }
+      await save(progress)
+      if (!progress.readback.exact) throw Error('Playlist mismatch')
+    }
     for (const job of jobs) {
       const key = reviewJobKey(job)
       if (progress.results[key]) continue
@@ -52,15 +74,24 @@ export async function runCatalogReview(client, { accountId, playlistId, jobs, pr
       if (job.type === 'track') tracks = [await client.request(`/tracks/${job.id}`)]
       else if (job.type === 'search') tracks = await client.searchTracks(job.query, 10)
       else {
-        const album = await client.request(`/albums/${job.id}`)
-        // First embedded page only; continuation must be an explicit budgeted
-        // job, not following an arbitrary remote next URL.
-        if (!Array.isArray(album?.tracks?.items)) throw Error('Invalid album review response')
-        tracks = album.tracks.items.map(t => ({ ...t, album: { id: album.id, name: album.name } }))
-        if (album.tracks?.next) progress.albumPagesPending = [...new Set([...(progress.albumPagesPending || []),job.id])]
+        const pending = progress.albumOffsets ||= {}
+        const prior = pending[job.id]
+        if (job.offset && prior?.offset !== job.offset) throw Error('Unexpected album continuation')
+        const album = job.offset ? { id: job.id, name: prior.name,
+          tracks: await client.request('/albums/' + job.id + '/tracks?limit=50&offset=' + job.offset) }
+          : await client.request('/albums/' + job.id)
+        const page = album?.tracks
+        const offset = job.offset || 0
+        if (album?.id !== job.id || !Array.isArray(page?.items) || (page.offset ?? 0) !== offset ||
+          (page.next && !page.items.length) || page.items.some(t => !t?.id || !t.name)) throw Error('Invalid album review response')
+        tracks = page.items.map(t => ({ ...t, album: { id: album.id, name: album.name } }))
+        const next = offset + tracks.length
+        if (page.next || next < page.total) pending[job.id] = { name: album.name, offset: next }
+        else delete pending[job.id]
+        progress.albumPagesPending = [...new Set([...(progress.albumPagesPending || []).filter(id => id !== job.id), ...Object.keys(pending)])]
       }
       if (tracks.some(t => !t?.id || !t.name)) throw Error('Invalid track review response')
-      const request = job.type === 'search' ? { type: job.type, query: job.query } : { type: job.type, id: job.id }
+      const request = job.type === 'search' ? { type: job.type, query: job.query } : { type: job.type, id: job.id, ...(job.offset && { offset: job.offset }) }
       progress.results[key] = { job: request, checkedAt: new Date().toISOString(), tracks: tracks.map(trackMetadata) }
       await save(progress)
     }
@@ -86,6 +117,7 @@ export async function resumeCatalogReview(client, options, { now = Date.now,
   const progress = options.progress || (options.progress = {})
   for (let resumed = 0; ; resumed++) {
     try {
+      await options.beforeCycle?.(resumed)
       const result = await runCatalogReview(client, options)
       delete progress.resume
       await options.save?.(progress)

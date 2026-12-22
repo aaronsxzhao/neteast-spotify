@@ -83,7 +83,8 @@ test('morning checks honor local and cloud pauses, active workflows, dates and a
     assert.equal(run(), 'local-backoff')
     delete state.spotify.retryNotBefore
   }
-  cloud.sync.lastSuccessfulRun = { ok: true, date, playlistId: 'daily' }
+  cloud.sync.lastSuccessfulRun = { ok: true, date, playlistId: 'daily', matchedCount: 1,
+    sourceCount: 1, matches: [{ source: { id: 1 }, spotify: { id: 'x' } }], unmatched: [] }
   assert.equal(run(), 'already-synced')
   assert.equal(posts.length, 0)
 })

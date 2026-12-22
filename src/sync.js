@@ -1,3 +1,4 @@
+import { receiptDecision } from './receipt.js'
 import { getDailyRecommendations } from './netease.js'
 import { findTrackMatch, sourceSongView, knownTrackIds, pickBestMatch, pickAlternateVersion } from './matcher.js'
 import { cachedTrackIds, saveTrackHints } from './match-cache.js'
@@ -28,6 +29,12 @@ function trackSummary(track) {
     artists: (track.artists || []).map(artist => artist.name),
     url: track.external_urls?.spotify, image: track.album?.images?.at(-1)?.url,
     album: track.album?.name, durationMs: track.duration_ms,
+    ...(track.album?.id && { albumId: track.album.id }),
+    ...(track.artists?.every(a => a.id) && { artistIds: track.artists.map(a => a.id) }),
+    ...(typeof track.is_playable === 'boolean' && { playable: track.is_playable }),
+    ...(/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(track.external_ids?.isrc) && { isrc: track.external_ids.isrc.toUpperCase() }),
+    ...(track.disc_number && { disc: track.disc_number }),
+    ...(track.track_number && { track: track.track_number }),
   }
 }
 
@@ -142,7 +149,8 @@ export class SyncService {
     }
     this.progress('sync-preflight')
     if (sync.ownerId && sync.ownerId !== owner) throw new Error('Spotify playlist owner changed')
-    if (scheduled && sync.lastSyncedDate === date) return { skipped: true, reason: 'already-synced' }
+    const receipt = scheduled && receiptDecision(sync, date)
+    if (receipt) return { skipped: true, reason: receipt }
     this.spotify.safety?.check()
     if (this.spotify.beginRun) this.spotify.beginRun({ deferCatalogPersistence: true })
     else this.spotify.safety?.beginRun()
@@ -318,6 +326,7 @@ export class SyncService {
         startedAt,
         finishedAt: new Date().toISOString(),
         sourceCount: songs.length,
+        ...(owner && { ownerId: owner }),
         matchedCount: matches.length,
         playlistItemCount: uris.length,
         unmatchedCount: unmatched.length,
@@ -375,6 +384,6 @@ export class SyncService {
     const now = date.getTime()
     if (spotify.retryAfterUntil > now || spotify.retryNotBefore > now) return false
     const attemptedRecently = now - Number(sync.lastScheduledAttemptAt || 0) < 60 * 60_000
-    return !attemptedRecently && sync.lastSyncedDate !== today && hourInTimezone(settings.timezone, date) >= settings.scheduleHour
+    return !attemptedRecently && !receiptDecision(sync, today) && hourInTimezone(settings.timezone, date) >= settings.scheduleHour
   }
 }

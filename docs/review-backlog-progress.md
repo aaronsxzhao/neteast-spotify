@@ -1,10 +1,10 @@
-# November 15 backlog repair — in progress
+# November 15–16 review archive
 
-User authorization: repair connection failures, review all accumulated misses, implement general matcher improvements with regression tests, commit/push after validation, update the daily schedule. Do not rerun sync or alter title/cover.
+Historical notes only. See [the current guide](daily-review.md) for the private queue and operating rules. The snapshot in this directory is frozen.
 
-## Current state
+## November 15 baseline
 
-- Base remote/main: `f8548a3e25700df63852667ec508d5192bc9f2d5`. All current work is uncommitted, not pushed.
+- Base remote/main: `f8548a3e25700df63852667ec508d5192bc9f2d5`. Changes were local at that time.
 - `docs/review-backlog.json`: 41 songs = 39 unresolved November 5–15 source IDs plus two offline-only recoveries awaiting account playback verification. Latest candidates for 59 historical sources were replayed; 別れ1940 was added from the November 5 unresolved test.
 - Private bounded plan `.data/catalog-review/backlog-plan.json`: 42 catalog reads plus account/playlist checks. Uses only known catalog IDs or explicit searches; no playlist mutation.
 - Latest successful actual import is November 15 **22/31**, with three alternate versions. No new imports in this task.
@@ -24,18 +24,6 @@ New transport buffers the response body under a 30-second deadline; diagnostics 
 3. Album traversal is breadth-first across the two eligible editions. With three total calls, album search + first page of both editions can find a target previously starved by a long first compilation. Strict matching/market checks are unchanged.
 4. Read-only resumable catalog review runner saves per-job results and blocking state. Account and owner are verified on every run. It does not mark a song resolved just because a request returned.
 5. Installer dependency allowlist includes the credential-free review module required by its tests.
-
-## Continue
-
-After checking fresh local/cloud deadlines, run:
-
-```sh
-node scripts/review-catalog.js .data/catalog-review/backlog-plan.json .data/catalog-review/backlog-progress.json
-```
-
-Then review all returned candidates against their saved source and official evidence; use explicit bounded follow-ups for unresolved album pages/identities. Update every queue row with checked scope and conclusion. Availability and recording identity are separate facts. Do not add unverified aliases to inflate recovery. Full regression must include all historical confirmed fixture pairs and request-cost checks. Only then stage relevant changes, commit/push normally and verify remote SHA. Current full suite: 394 tests passing, including replay of all 170 historical confirmed fixture pairs; rerun after subsequent edits.
-
-Daily `netease-daily` schedule updated through the app, still 18:30 Beijing. A one-time continuation heartbeat `netease` is scheduled for 22:35 Beijing, November 15, to resume this task after backoff; delete it after the continuation, not the main daily task.
 
 ## 22:35 continuation result
 

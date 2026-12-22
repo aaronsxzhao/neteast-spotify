@@ -46,6 +46,7 @@ const VERIFIED_CREDITS = new Map([
 // A solo source credit may denote a reviewed collaboration, not every release
 // by either member. Require the complete roster AND tight recording evidence.
 const VERIFIED_ROSTERS = new Map([
+  ['2053586973', { name: 'アンビバレンス', sourceRoster: ['すりぃ', '相沢'], rosters: [['THREEE', 'Aizawa']] }],
   ['156736', { name: '泪桥', artist: '伍佰 & China Blue', rosters: [['Wu Bai']] }],
   ['156288', { name: '我会好好的', artist: '伍佰 & China Blue', rosters: [['Wu Bai']] }],
   ['1854231422', { name: 'モア！ジャンプ！モア！ (feat. 花里みのり&桐谷遥&桃井愛莉&日野森雫&初音ミク)',
@@ -197,6 +198,12 @@ const DIFFERENT_RECORDINGS = new Map([
 ])
 
 const ARTIST_ALIASES = new Map([
+  ['平井 大', ['HIRAIDAI']],
+  ['монеточка', ['Monetochka']],
+  ['友成空', ['TOMONARI SORA']],
+  ['ハナレグミ', ['Hanare Gumi']],
+  ['須藤薫', ['Kaoru Sudo']],
+  ['なとり', ['natori']],
   ['中島美嘉', ['Mika Nakashima']],
   ['关诗敏', ['Sharon Kwan']],
   ['堀内孝雄', ['Takao Horiuchi']],
@@ -392,7 +399,9 @@ export const normalize = memoText(input => words(folded(input).trimStart()
   .replace(EDITION_WORDS, (word, _, offset) => offset ? ' ' : word)
   .replace(/\b(feat|featuring|ft)\.?\b.*$/i, '')), 8192)
 // "Live" and "Mono" can be artist names. Edition stripping belongs to titles.
-const artistKey = memoText(value => words(folded(value)))
+const artistSpelling = value => String(value || '').normalize('NFKC')
+    .replace(/(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])\s+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/gu, '')
+const artistKey = memoText(value => words(folded(artistSpelling(value))))
 
 const bigrams = memoText(value => {
   const compact = value.replace(/\s+/g, '')
@@ -592,8 +601,7 @@ function joinedBilingualParts(value) {
 }
 
 function artistNameVariants(value, { identity = false } = {}) {
-  const full = String(value || '').normalize('NFKC')
-    .replace(/(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])\s+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/gu, '')
+  const full = artistSpelling(value)
   // A bilingual display credit, e.g. 简约情人（Simple Lover), is one artist
   // with two names. Do not split same-script band qualifiers or edition text.
   const bilingual = titleVariants(full, { dashTranslations: false, slashTranslations: false })
@@ -1428,7 +1436,10 @@ function evidence(context, candidate, strictOnly = false) {
     (album >= 0.75 || (distinctive && (!songAlbum(song) || !candidate.album?.name)))
   // Without a verified identity, a missing collaborator is contradictory
   // evidence even if the recording title, release and duration coincide.
-  const crossLanguage = !saleNote && !reviewedIds.length && !primaryHasAlias && crossScript && title >= 0.98 &&
+  // An established roster rules out inferring a different ensemble merely
+  // because all names changed scripts. A verified match has primaryMatch.
+  const crossLanguage = !primaryMatch && !completeRoster && !saleNote && !reviewedIds.length &&
+    !primaryHasAlias && crossScript && !VERIFIED_ROSTERS.has(String(song.id)) && title >= 0.98 &&
     sourceNames.length === spotifyArtists.length && difference <= 2500 && albumCorroborates
   // A release can omit a language label in its track title. Only use verified
   // metadata for a matching fingerprint, and preserve any explicit edition.

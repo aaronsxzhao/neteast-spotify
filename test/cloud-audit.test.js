@@ -32,10 +32,10 @@ test('audit excludes raw state/errors/credentials and tolerates broken output', 
 
 test('every policy skip has an explicit reason and makes no sync/provider calls', async () => {
   const now = new Date('2026-09-10T22:00:00Z') // Beijing 06:00
-  for (const reason of ['already-synced', 'before-daily-window', 'provider-cooldown', 'run-budget']) {
+  for (const reason of ['receipt-unverified', 'before-daily-window', 'provider-cooldown', 'run-budget']) {
     const r = recorder()
     const state = { settings: { timezone: 'Asia/Shanghai' }, spotify: {}, sync: {} }
-    if (reason === 'already-synced') state.sync.lastSyncedDate = '2026-09-11'
+    if (reason === 'receipt-unverified') state.sync.lastSyncedDate = '2026-09-11'
     if (reason === 'provider-cooldown') state.spotify.retryAfterUntil = now.getTime() + 60000
     if (reason === 'run-budget') Object.assign(state.spotify, { retryNotBefore: now.getTime() + 60000, pauseReason: reason })
     let calls = 0

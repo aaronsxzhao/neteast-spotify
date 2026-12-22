@@ -1,3 +1,4 @@
+import { successfulReceipt } from './receipt.js'
 import { spawn } from 'node:child_process'
 import { mkdir, chmod, readFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -128,19 +129,22 @@ export class GitHubInstaller {
 
   async checkVersions(appVersion) {
     const installation = this.store.state.installer
-    const release = await latestRelease({ fetchImpl: this.releaseFetch })
+    const [release, runtime] = await Promise.all([
+      latestRelease({ fetchImpl: this.releaseFetch }),
+      latestRelease({ fetchImpl: this.releaseFetch, cloudOnly: true }),
+    ])
     let cloud = null
     if (installation?.deployed) {
       await this.profile()
       cloud = await this.cloudBuild(installation.repository)
     }
     const deployedVersion = cloud?.version || installation?.codeVersion || null
-    const hasCloudRelease = Boolean(release?.cloud && release.sourceCommit)
-    const canUpgrade = hasCloudRelease && (!deployedVersion || compareReleaseVersions(release.version, deployedVersion) >= 0)
-    return { latestVersion: release?.version || null, installerUrl: release?.installerUrl,
+    const hasCloudRelease = Boolean(runtime?.cloud && runtime.sourceCommit)
+    const canUpgrade = hasCloudRelease && (!deployedVersion || compareReleaseVersions(runtime.version, deployedVersion) >= 0)
+    return { latestCloudVersion: runtime?.version || null, latestVersion: release?.version || null, installerUrl: release?.installerUrl,
       appUpdateAvailable: Boolean(release && compareReleaseVersions(release.version, appVersion) > 0),
       deployedVersion, followReleases: cloud?.followReleases === true, canUpgrade,
-      cloudUpdateAvailable: canUpgrade && (!deployedVersion || compareReleaseVersions(release.version, deployedVersion) > 0) }
+      cloudUpdateAvailable: canUpgrade && (!deployedVersion || compareReleaseVersions(runtime.version, deployedVersion) > 0) }
   }
 
   async upgrade({ consent, latest = false, followReleases } = {}) {
@@ -246,6 +250,7 @@ export class GitHubInstaller {
     // Hand off the local run, including unfinished query checkpoints and today's
     // successful date. Deployment must not repeat a completed manual sync.
     Object.assign(cloud.state.sync, this.store.state.sync)
+    cloud.state.sync.ownerId ||= this.store.state.spotify.profile?.id
     const stateTree = await this.api(`repos/${repo}/git/trees`, 'POST', { tree: [{ path: 'state.enc', mode: '100644', type: 'blob', content: encryptState(cloud.snapshot(), installation.stateKey) }] })
     const stateCommit = await this.api(`repos/${repo}/git/commits`, 'POST', { message: 'Initialize encrypted personal state', tree: stateTree.sha, parents: [commit.sha] })
     await this.setInitialRef(repo, 'daily-relay-state', stateCommit.sha)
@@ -282,8 +287,8 @@ export class GitHubInstaller {
     const state = decryptState(Buffer.from(file.content, 'base64').toString('utf8'), installation.stateKey)
     const runs = await this.api(`repos/${repo}/actions/workflows/daily-sync.yml/runs?per_page=1`)
     const latest = runs.workflow_runs?.[0]
-    const last = state.sync?.lastSuccessfulRun
-    return { repository: repo, playlistUrl: state.sync?.playlistUrl, lastSyncedDate: state.sync?.lastSyncedDate,
+    const last = successfulReceipt(state.sync)
+    return { repository: repo, playlistUrl: state.sync?.playlistUrl, lastSyncedDate: last?.date,
       matchedCount: last?.matchedCount, sourceCount: last?.sourceCount, completedSongs: state.sync?.checkpoint?.completed || 0,
       lastRuntime: last?.runtime,
       retryAfterUntil: state.spotify?.retryAfterUntil, retryNotBefore: state.spotify?.retryNotBefore, pauseReason: state.spotify?.pauseReason,
@@ -321,6 +326,13 @@ export class GitHubInstaller {
     const repo = installation.repository
     const file = await this.api(`repos/${repo}/contents/state.enc?ref=daily-relay-state`)
     const cloud = new CloudStore(config, installation.stateKey, {})
+    cloud.state.sync.ownerId = auth.profile?.id
+    // Renewing the same account must not trigger a duplicate playlist write.
+    const previous = successfulReceipt(sync)
+    if (previous && auth.profile?.id && (previous.ownerId || sync.ownerId) === auth.profile.id) {
+      cloud.state.sync.lastSuccessfulRun = previous
+      cloud.state.sync.lastSyncedDate = previous.date
+    }
     Object.assign(cloud.state.spotify, { requestTimes: auth.requestTimes, retryAfterUntil: auth.retryAfterUntil, retryNotBefore: auth.retryNotBefore,
       pauseReason: auth.pauseReason, transientFailures: auth.transientFailures, budgetPolicyVersion: auth.budgetPolicyVersion })
     await this.execute(['secret', 'set', 'DAILY_RELAY_CONFIG', '--repo', repo], JSON.stringify(config))

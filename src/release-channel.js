@@ -4,7 +4,8 @@ import path from 'node:path'
 const repository = 'aaronsxzhao/neteast-spotify'
 export const releaseChannelBranch = 'daily-relay-releases'
 export const releaseChannelFile = 'latest.json'
-const channelUrl = `https://raw.githubusercontent.com/${repository}/${releaseChannelBranch}/${releaseChannelFile}`
+export const cloudChannelFile = 'cloud.json'
+const channelUrl = file => 'https://raw.githubusercontent.com/' + repository + '/' + releaseChannelBranch + '/' + file
 const releasesUrl = `https://api.github.com/repos/${repository}/releases?per_page=30`
 const buildPattern = /^(\d{1,5})\.(\d{1,5})\.(\d{1,5})(?:-build\.(\d{1,7})\.(\d{1,5}))?$/
 const sha = /^[a-f0-9]{40}$/
@@ -29,19 +30,23 @@ export function compareReleaseVersions(left, right) {
   return a.map((part, i) => part - b[i]).find(Boolean) || 0
 }
 
-function releaseDetails(release) {
-  const version = release.tag_name?.slice(1)
+export function releaseDetails(release, cloudOnly = false) {
+  if (typeof release?.tag_name !== 'string') return null
+  const separate = release.tag_name.startsWith('cloud-v')
+  if (separate && !cloudOnly) return null
+  const prefix = separate ? 'cloud-v' : 'v'
+  const version = release.tag_name.slice(prefix.length)
   if (release.draft || !version?.includes('-build.') || !buildPattern.test(version) ||
-    release.tag_name !== `v${version}` || !Array.isArray(release.assets)) return null
+    release.tag_name !== prefix + version || !Array.isArray(release.assets)) return null
   const url = `https://github.com/${repository}/releases/tag/${release.tag_name}`
   const download = name => {
     const expected = `https://github.com/${repository}/releases/download/${release.tag_name}/${name}`
     return release.assets.find(asset => asset.name === name && asset.state === 'uploaded' && asset.browser_download_url === expected)
   }
   const zip = download(`Daily-Relay-${version}-macOS-arm64.zip`)
-  if (!zip || !download(`${zip.name}.sha256`)) return null
+  if (separate ? release.assets.length !== 1 : (!zip || !download(`${zip.name}.sha256`))) return null
   const cloud = download(`Daily-Relay-${version}-cloud.json`)
-  return { version, url, installerUrl: zip.browser_download_url, sourceCommit: sha.test(release.target_commitish) ? release.target_commitish : null,
+  return { version, url, installerUrl: zip?.browser_download_url, sourceCommit: sha.test(release.target_commitish) ? release.target_commitish : null,
     cloud: cloud && digest.test(cloud.digest) && cloud.size > 0 && cloud.size <= maximumPayloadBytes
       ? { url: cloud.browser_download_url, digest: cloud.digest, size: cloud.size } : null }
 }
@@ -50,11 +55,11 @@ export async function latestRelease({ fetchImpl = fetch, cloudOnly = false } = {
   const compatible = release => release && (!cloudOnly || (release.cloud && release.sourceCommit))
   // Published with the release so public checks are independent of the
   // anonymous REST API quota shared by networks and hosted runners.
-  try {
-    const response = await fetchImpl(channelUrl, { redirect: 'error', signal: AbortSignal.timeout(8000) })
+  for (const file of cloudOnly ? [cloudChannelFile, releaseChannelFile] : [releaseChannelFile]) try {
+    const response = await fetchImpl(channelUrl(file), { redirect: 'error', signal: AbortSignal.timeout(8000) })
     if (response.ok) {
       const data = await response.json()
-      const release = data?.schema === 1 && releaseDetails(data.release)
+      const release = data?.schema === 1 && releaseDetails(data.release, cloudOnly)
       if (compatible(release)) return release
     }
   } catch { /* Older publications or a temporary channel outage use the index. */ }
@@ -62,7 +67,7 @@ export async function latestRelease({ fetchImpl = fetch, cloudOnly = false } = {
   if (!response.ok) throw new Error(`Release index unavailable (${response.status})`)
   const data = await response.json()
   if (!Array.isArray(data)) throw new Error('Invalid release index')
-  return data.map(releaseDetails).filter(compatible)
+  return data.map(r => releaseDetails(r, cloudOnly)).filter(compatible)
     .sort((a, b) => compareReleaseVersions(b.version, a.version))[0] || null
 }
 

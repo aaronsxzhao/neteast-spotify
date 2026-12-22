@@ -8,13 +8,42 @@ on:
 permissions:
   contents: read
 
-# Keep the newest pending build, without interrupting an atomic draft publish.
-concurrency:
-  group: macos-installer-release
-  cancel-in-progress: false
-
 jobs:
+  cloud:
+    concurrency:
+      group: daily-relay-runtime-release
+      cancel-in-progress: false
+    if: github.repository == 'aaronsxzhao/neteast-spotify' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        run: |
+          npm install --global pnpm@9.15.9
+          pnpm install --frozen-lockfile --ignore-scripts
+      - name: Run all regression tests
+        run: node --test test/*.test.js
+      - name: Verify isolated friend deployment
+        run: node scripts/verify-cloud-payload.js
+      - name: Publish verified cloud runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_SEQUENCE: ${{ github.run_number }}.${{ github.run_attempt }}
+        run: node scripts/publish-release.js --cloud-only
+
   release:
+    needs: cloud
+    concurrency:
+      group: macos-installer-release
+      cancel-in-progress: false
     if: github.repository == 'aaronsxzhao/neteast-spotify' && github.ref == 'refs/heads/main'
     runs-on: macos-15
     timeout-minutes: 30

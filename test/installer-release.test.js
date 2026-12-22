@@ -108,8 +108,14 @@ test('release workflow tests, verifies, builds and only then publishes without m
   assert.match(workflow, /branches: \[main\]/)
   assert.match(workflow, /runs-on: macos-15/)
   assert.match(workflow, /github.repository == 'aaronsxzhao\/neteast-spotify'/)
-  const steps = ['node --test test/*.test.js', 'node scripts/verify-cloud-payload.js', 'node scripts/build-macos.js', 'node scripts/publish-release.js']
-  assert.ok(steps.every((step, i) => workflow.includes(step) && (!i || workflow.indexOf(step) > workflow.indexOf(steps[i - 1]))))
+  const [linux, mac] = workflow.split('\n  release:')
+  assert.match(linux, /runs-on: ubuntu-latest/)
+  assert.match(mac, /needs: cloud/)
+  for (const [job, build] of [[linux, ['node scripts/publish-release.js --cloud-only']],
+    [mac, ['node scripts/build-macos.js', 'node scripts/publish-release.js']]]) {
+    const steps = ['node --test test/*.test.js', 'node scripts/verify-cloud-payload.js', ...build]
+    assert.ok(steps.every((step, i) => job.includes(step) && (!i || job.indexOf(step) > job.indexOf(steps[i - 1]))))
+  }
   assert.ok(!/DAILY_RELAY_CONFIG|DAILY_RELAY_STATE_KEY|MUSIC_U/.test(workflow))
   const build = await readFile('scripts/build-macos.js', 'utf8')
   for (const check of ['verify-cloud-payload.js', 'verify-bundle.js', 'build-info.json', 'sha256', 'git']) assert.ok(build.includes(check))
