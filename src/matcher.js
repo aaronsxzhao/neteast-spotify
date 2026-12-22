@@ -353,7 +353,7 @@ const ALBUM_ALIASES = new Map([
 ])
 
 export function songAlbumNames(song) {
-  return unique(metadataNames(song.al || song.album).flatMap(name =>
+  return unique(releaseNames(song.al || song.album).flatMap(name =>
     [name, ...catalogAliases(ALBUM_ALIASES, name)]))
 }
 
@@ -475,6 +475,13 @@ function metadataNames(entity = {}) {
     ...strings(entity.alia), ...strings(entity.alias)].filter((value) => typeof value === 'string')
 }
 
+// NetEase repeats animation usage notes in both track and album translations.
+// Require a named production and a role. Never discard a primary name.
+const animationCredit = /^(?:TV\s*|[剧劇][场場]版)?[动動][画畫]\s*(?:《[^》]+》|「[^」]+」)\s*[\p{L}\p{N}]{0,16}(?:[进進]化|[变變]身|[战戰][斗鬥]|登[场場])曲(?:[专專][辑輯])?$/iu
+function releaseNames(entity) {
+  return metadataNames(entity).filter(value => value === entity.name || !animationCredit.test(value.trim()))
+}
+
 function withoutSaleNote(title) {
   // Preserve the actual lettering. Stripping the note and collapsing spaces
   // in a single step loses the spelling used by some releases.
@@ -486,7 +493,7 @@ function withoutSaleNote(title) {
 // Alias fields also contain distribution notes and TV/film usage, not titles.
 // Preserve the actual name even if it happens to contain one of these phrases.
 function titleMetadata(song) {
-  return metadataNames(song).filter(value => value === song.name ||
+  return releaseNames(song).filter(value => value === song.name ||
     (!LANGUAGE_LABEL.test(value.normalize('NFKC').trim()) &&
       !/^[^《「“"]{1,80}(?:《[^》]+》|「[^」]+」|“[^”]+”|"[^"]+")\s*原曲$/u.test(value.trim()) &&
       !/^(?:TV\s*)?アニメ\s*(?:「[^」]+」|『[^』]+』)\s*(?:OP|ED)\s*\d+\s*テーマ$/iu.test(value.normalize('NFKC').trim()) &&
@@ -1037,6 +1044,8 @@ const glyphVariants = memoText(name => {
   return [name, ...glyphConverters.map(convert => convert(name))]
 })
 
+const plainSpelling = text => text.replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()
+
 function queryVariants(values) {
   // Do not deduplicate with normalize(): Spotify must receive both glyph forms.
   return [...new Set(values.flatMap((value) => {
@@ -1044,7 +1053,7 @@ function queryVariants(values) {
     // A tilde-delimited subtitle can prevent Spotify from retrieving even the
     // exact recording. Shorten queries only; retain the full title for scoring.
     const base = clean.split(/[~〜～]/u)[0].trim()
-    const names = [clean, clean.replace(/~/g, '～'), clean.replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim(), ...(base.length >= 4 ? [base] : [])]
+    const names = [clean, clean.replace(/~/g, '～'), plainSpelling(clean), ...(base.length >= 4 ? [base] : [])]
     return [...new Set(names)].flatMap(glyphVariants)
   }).filter(Boolean))]
 }
@@ -1056,6 +1065,16 @@ function interleave(groups) {
     for (const group of groups) if (group[i]) result.push(group[i])
   }
   return result
+}
+
+// Use the second artist-qualified slot for alternate catalog typography.
+// Scoring still uses the original title, including the edition and beat style.
+function editionQuery(name) {
+  const title = searchTitle(name)
+  const beat = title.match(/^\[free\]\s*(?:"([^"]+)"|“([^”]+)”)\s*[-–—]\s*(.{1,80}\s+type beat)$/iu)
+  const label = (beat?.[1] || beat?.[2])?.trim()
+  if (label) return `${label} ${beat[3]}`
+  return title.match(/^(.{4,128}?)[-–—][^-–—()]{1,64}\bver(?:sion)?\.?\s*[-–—]$/iu)?.[1].trim()
 }
 
 // Construct fallback permutations only when the preceding stage failed.
@@ -1098,7 +1117,7 @@ function* planSearch(song, single = verifiedSingleTitle(song)) {
   const metadata = withAliases(combined)
   // Reserve one of the existing slots for the base title or a bilingual
   // single's English subtitle. These shorter labels are never scoring aliases.
-  const stem = recordingStem(song.name)
+  const stem = recordingStem(song.name) || editionQuery(song.name)
   const subtitle = searchTitle(song.name).match(/^([^~〜～]+)[~〜～]\s*([a-z][a-z '’-]{3,80}?)\s*\(single ver(?:sion)?\.?\)$/iu)
   if (stem && artists.length) metadata.splice(1, 0, ...combined([stem], [artists[0]]))
   else if (subtitle && artists.length && differentScripts(subtitle[1], subtitle[2])) {
@@ -1401,7 +1420,12 @@ function evidence(context, candidate, strictOnly = false) {
   // A distinctive title can compensate for missing album metadata. When both
   // releases are named, conflicting album names and near-equal timings do not prove
   // that the two artist credits describe the same performer.
-  const albumCorroborates = album >= 0.75 || (distinctive && (!songAlbum(song) || !candidate.album?.name))
+  // For a decorated single the release name often just repeats the edition.
+  // It cannot validate an unknown performer returned by a shortened query.
+  const repeatedEdition = crossScript && !primaryMatch && songAlbum(song) === song.name &&
+    (!candidate.album?.name || candidate.album.name === candidate.name) && editionQuery(song.name)
+  const albumCorroborates = !repeatedEdition &&
+    (album >= 0.75 || (distinctive && (!songAlbum(song) || !candidate.album?.name)))
   // Without a verified identity, a missing collaborator is contradictory
   // evidence even if the recording title, release and duration coincide.
   const crossLanguage = !saleNote && !reviewedIds.length && !primaryHasAlias && crossScript && title >= 0.98 &&
@@ -2037,9 +2061,15 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
   let localizedLeads = reviewLeads()
   const repeatedTitle = localizedLeads.size && originalTitles.length === 1
     ? toSimplified(`${song.name} ${song.name}`) : null
+  // Once the combined filter has failed, don't spend recovery requests
+  // alternating punctuation between identical track and album names.
+  const selfTitle = song.name && song.name === songAlbum(song) && plainSpelling(song.name)
   const terms = query => {
     const text = query.replace(/\b(?:artist|album|track):"/g, '').replace(/"/g, '').trim()
-    return repeatedTitle && toSimplified(text) === repeatedTitle ? song.name : text
+    if (repeatedTitle && toSimplified(text) === repeatedTitle) return song.name
+    if (selfTitle && !query.includes('artist:"') &&
+      plainSpelling(text) === `${selfTitle} ${selfTitle}`) return `track+album:${selfTitle}`
+    return text
   }
   let recoveryStagnant = 0
   for (const stage of recoveryStages) {
