@@ -270,3 +270,9 @@
 除斉藤和義的现场版本外，六个目录指针使用既有的单次、计入预算的获取路径，仍检查身份及账号可播放性，不直接写入已知 ID。Nepenthe 的 phifi 与 sudicideexpert 关系尚未核实，即使标题、专辑和时长一致也不放行。
 
 `test/daily-october12.test.js` 覆盖版本误匹配、不同语言、完整组合范围、嘉宾/伴奏拒绝、源身份范围、预算、不可播放及 429。保存候选的离线回放恢复四首（Goodbye、空に星が綺麗、Che'Nelle、ミュゲー），原有 24 首仍通过；其余三个公开目录目标必须等待云端实测，不能把公开链接当成账号可播放的保证。完整测试 240/240、云端测试 216/216 通过。不修改调度、限流策略、歌单标题或封面。
+
+## 版本检索与署名核验
+
+- 《Loving Strangers》有作曲者与演唱者联合署名的[电影资料](https://www.cultura.gob.es/en/dam/jcr%3A2d33e7c1-068f-40b0-99fb-56d720d51cee/Largos2010-FaM_opt72.pdf#page=22)。[Tarifa 合集录音](https://www.youtube.com/watch?v=UDYuTH8M5Y4)署名 Russian Red。只有曲目、专辑、完整表演者 ID、署名和各自的时长全部一致才认可这个版本。此规则不允许把任意合作歌手视作主唱。
+- 橋本潮的《ロマンティックあげるよ》有[再录版本](https://www.youtube.com/watch?v=7p-jT0WjByQ)、[罗马字及演唱者对照](https://www.iconiquestra.org/video/romantic-ageru-yo/)及 [AJF 演出曲序](https://w.atwiki.jp/anisonsetlist/pages/583.html)。[发行资料](https://ototoy.jp/_/default/p/10195)供交叉核对。罗马字标题仅关联原曲，版本后缀和演出曲名中的动画名按通用规则核对。
+- 以上目录 ID 仅用于有预算的查询。候选必须通过身份和可播校验。第二轮查询与其他搜索共用限额。不同版本单独标注。

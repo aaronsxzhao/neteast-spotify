@@ -9,9 +9,50 @@ import { inspection, timezone } from './review-context.js'
 import { readJson, updateLedger, backlogFile, exclusive, records } from './review-storage.js'
 import { replay, sourceSong } from './review-replay.js'
 
-const open = e => !/^(imported-confirmed|verified-playable-offline-recovery-tested)$/.test(e.status)
+const unresolved = e => !/^(imported-confirmed|verified-playable-offline-recovery-tested)$/.test(e.status)
 const keyOf = (id, target) => String(id) + '/' + target
 const addDate = (dates, day) => [...new Set([...(dates || []), day])].sort()
+// A review can be complete even when the track could not be identified.
+// Keep its evidence on the source, separate from receipts and import status.
+const waiting = e => Boolean(e.waitingForEvidence)
+const text = value => String(value || '').normalize('NFKC').trim().toLowerCase()
+function release(song) {
+  return JSON.stringify([text(song.name), song.ar.map(a => text(a.name)), text(song.al?.name), song.dt])
+}
+function clues(song) {
+  const base = new Set([song.name, song.al?.name, ...song.ar.map(a => a.name)].map(text))
+  return [...new Set([...(song.tns || []), ...(song.ar || []).flatMap(a => a.alia || []),
+    ...(song.al?.tns || [])].map(text).filter(t => t && !base.has(t)))]
+}
+function promising(source) {
+  return (source?.diagnostics?.candidates || []).filter(t => t.id && (t.eligible ||
+    t.primaryMatch && (t.title >= 0.98 || t.difference <= 2500) ||
+    t.title >= 0.98 && t.difference <= 2500))
+}
+
+export function waitForEvidence(row, { date, evidence, next, verdict = 'unresolved' }) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !evidence?.trim() || !next?.trim() ||
+      !['unresolved', 'restricted'].includes(verdict)) throw Error('Missing conclusion')
+  if (date < row.lastEvidenceDate || date < row.lastMissDate) throw Error('Stale observation')
+  const last = row.missReports?.at(-1)?.source
+  const song = last ? sourceSong(last) : row.source
+  const candidates = promising(last)
+  row.waitingForEvidence = { date, verdict, evidence, next,
+    release: song && release(song), clues: song ? clues(song) : [],
+    candidates: candidates.map(t => t.id), playable: candidates.filter(t => t.playable === true).map(t => t.id) }
+  row.lastEvidenceDate = date
+  row.nextAction = { type: 'wait-for-evidence', details: next, avoidRepeatIdenticalQueries: true }
+  if (row.status === 'unexamined') row.status = 'searched-no-confirmed-recording'
+}
+
+function hasNewEvidence(row, source) {
+  const previous = row.waitingForEvidence
+  const song = sourceSong(source)
+  if (previous.release !== release(song) || clues(song).some(c => !previous.clues.includes(c))) return true
+  const seen = new Set([...previous.candidates, ...(row.reviewedCandidateIds || []), ...(row.rejectedCandidateIds || [])])
+  return promising(source).some(t => !seen.has(t.id) || (t.playable === true && !previous.playable.includes(t.id)))
+}
+
 export function recordFlags(ledger, matches, date) {
   const reviews = ledger.identityReviews ||= {}
   for (const { source, spotify, searchDiagnostics, alternateVersion } of matches) {
@@ -19,7 +60,12 @@ export function recordFlags(ledger, matches, date) {
     const key = keyOf(source.id, spotify.id)
     const row = reviews[key] ||= { sourceId: source.id, candidateId: spotify.id, status: 'needs-review',
       source, spotify, alternateVersion: Boolean(alternateVersion), decisions: [] }
-    row.dates = addDate(row.dates, date)
+    if (['unresolved', 'restricted'].includes(row.status) && row.decisions.at(-1)?.date < date) {
+      // A newly written suspect recording is actionable even if the previous
+      // *miss* had no lead. Do not suppress it together with repeated misses.
+      Object.assign(row, { source, spotify, alternateVersion: Boolean(alternateVersion), status: 'needs-review' })
+    }
+    if (row.status === 'needs-review') row.dates = addDate(row.dates, date)
   }
 }
 
@@ -35,6 +81,20 @@ export function mergeReport(ledger, sync, date) {
     [m.spotify, ...m.additionalTracks || []].map(t => t.id)) }
   if (JSON.stringify(day.at(-1)) === JSON.stringify(snapshot)) return r
   if (day.at(-1)?.finishedAt > r.finishedAt) throw Error('Stale report')
+  for (const { source, spotify, searchDiagnostics, additionalTracks } of r.matches) {
+    if (searchDiagnostics?.identityReviewRequired || additionalTracks?.length) continue
+    const e = byId.get(String(source.id))
+    // A receipt alone does not confirm identity. Only close a known
+    // restricted recording when the exact reviewed ID was really written.
+    if (e?.waitingForEvidence?.verdict === 'restricted' &&
+      (e.historyReview?.verified?.some(t => t.id === spotify.id) ||
+       ledger.identityReviews?.[keyOf(source.id, spotify.id)]?.status === 'restricted')) {
+      e.status = 'imported-confirmed'
+      e.lastImportedDate = date
+      e.nextAction = null
+      delete e.waitingForEvidence
+    }
+  }
   for (const s of r.unmatched) {
     let e = byId.get(String(s.id))
     if (!e) {
@@ -42,6 +102,14 @@ export function mergeReport(ledger, sync, date) {
         status: 'unexamined', reviewHistory: [], checkedRequests: [], nextAction: { type: 'review-saved-candidates' } }
       ledger.entries.push(e)
       byId.set(String(s.id), e)
+    }
+    if (waiting(e)) {
+      if (!hasNewEvidence(e, s)) {
+        if (!e.lastMissDate || date > e.lastMissDate) e.lastMissDate = date
+        continue
+      }
+      delete e.waitingForEvidence
+      e.nextAction = { type: 'review-new-evidence' }
     }
     e.missDates = addDate(e.missDates, date)
     e.lastMissDate = e.missDates.at(-1)
@@ -51,7 +119,7 @@ export function mergeReport(ledger, sync, date) {
   }
   day.push(snapshot)
   recordFlags(ledger, r.matches, date)
-  if (missed.length || r.matches.some(m => m.searchDiagnostics?.identityReviewRequired)) ledger.reviewComplete = false
+  if (missed.some(id => !waiting(byId.get(String(id)))) || reviewQueue(ledger, date).flags.length) ledger.reviewComplete = false
   return r
 }
 
@@ -61,47 +129,61 @@ export function feedback(ledger, decision) {
   if (!/^[1-9]\d*$/.test(sourceId) ||
     !verdicts.includes(verdict) || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
     typeof evidence !== 'string' || !evidence.trim()) throw Error('Invalid review evidence')
+  const entry = ledger.entries.find(e => String(e.sourceId) === String(sourceId))
+  const closed = verdict === 'unresolved' || verdict === 'restricted'
   if (!candidateId && verdict === 'unresolved') {
-    const row = ledger.entries.find(e => String(e.sourceId) === String(sourceId))
-    if (!row || typeof next !== 'string' || !next.trim()) throw Error('Missing next action')
-    const history = row.reviewHistory ||= []
-    if (history.some(d => d.date === date && d.evidence === evidence && d.next === next)) return
-    if (date < row.lastEvidenceDate) throw Error('Stale observation')
-    history.push({ date, evidence, next, previousAction: row.nextAction })
-    row.lastEvidenceDate = date
-    row.nextAction = { type: 'follow-up', details: next, avoidRepeatIdenticalQueries: true }
-    if (row.status === 'unexamined') row.status = 'searched-no-confirmed-recording'
-    ledger.reviewComplete = false
+    if (!entry || typeof next !== 'string' || !next.trim()) throw Error('Missing next action')
+    const previous = entry.waitingForEvidence
+    if (previous?.verdict === verdict && previous.evidence === evidence && previous.next === next) return
+    const history = entry.reviewHistory ||= []
+    const previousAction = entry.nextAction
+    waitForEvidence(entry, decision)
+    if (!previous) history.push({ date, evidence, next, previousAction })
     return
   }
   if (!/^[a-zA-Z0-9]{22}$/.test(candidateId)) throw Error('Invalid candidate')
   const reviews = ledger.identityReviews ||= {}
   const key = keyOf(sourceId, candidateId)
-  if (!reviews[key] && !ledger.entries.some(e => String(e.sourceId) === String(sourceId)) &&
+  if (!reviews[key] && !entry &&
       !Object.values(ledger.receipts || {}).flat().some(r => r.imported.map(String).includes(String(sourceId)))) throw Error('Unknown source')
   const row = reviews[key] ||= { sourceId, candidateId, decisions: [] }
   const note = { date, verdict, evidence, ...(next && { next }) }
-  if (row.decisions.some(d => JSON.stringify(d) === JSON.stringify(note))) return
-  if (row.decisions.at(-1)?.date > date) throw Error('Stale decision')
-  row.decisions.push(note)
+  const last = row.decisions.at(-1)
+  if (row.status === verdict && last?.verdict === verdict && last.evidence === evidence && last.next === note.next &&
+    (!entry || !closed || waiting(entry) || last.date === date)) return
+  if (last?.date > date || date < entry?.waitingForEvidence?.date) throw Error('Stale decision')
+  if (entry && closed) {
+    waitForEvidence(entry, { ...decision, next: next || 'Check a new release or availability change' })
+  } else if (entry && ['lead', 'wrong-track', 'wrong-artist'].includes(verdict)) {
+    delete entry.waitingForEvidence
+    entry.nextAction = { type: 'review-new-evidence', candidateId }
+  }
+  if (closed && last?.verdict === verdict) row.decisions[row.decisions.length - 1] = note
+  else row.decisions.push(note)
   row.status = verdict
-  if (verdict !== 'verified-identity') ledger.reviewComplete = false
+  if (!closed && verdict !== 'verified-identity') ledger.reviewComplete = false
 }
 
 export function reviewQueue(ledger, date, now = Date.now()) {
-  const flags = Object.values(ledger.identityReviews || {}).filter(r => r.status !== 'verified-identity')
+  const parked = ledger.entries.filter(waiting)
+  const archived = new Set(parked.map(e => String(e.sourceId)))
+  const flags = Object.values(ledger.identityReviews || {}).filter(r =>
+    !['verified-identity', 'restricted', 'unresolved'].includes(r.status) &&
+    !(r.status === 'lead' && archived.has(String(r.sourceId))))
   const missed = new Set(ledger.receipts?.[date]?.at(-1)?.missed.map(String))
-  const rows = ledger.entries.filter(e => open(e) || missed.has(String(e.sourceId)))
+  const rows = ledger.entries.filter(e => !waiting(e) && (unresolved(e) || missed.has(String(e.sourceId))))
   const group = e => {
     if (Number(e.retryAt) > now || (typeof e.retryAt === 'string' && Date.parse(e.retryAt) > now)) return 'deferred'
     if (missed.has(String(e.sourceId))) return 'today'
-    if (e.status === 'unexamined' || e.pendingCatalogLead) return 'actionable'
+    if (e.status === 'unexamined' || e.pendingCatalogLead || e.nextAction?.type === 'review-new-evidence') return 'actionable'
     return 'awaiting-evidence'
   }
   const order = ['today', 'actionable', 'awaiting-evidence', 'deferred']
   rows.sort((a,b) => order.indexOf(group(a)) - order.indexOf(group(b)) ||
     String(a.lastEvidenceDate || '').localeCompare(String(b.lastEvidenceDate || '')))
-  return { open: ledger.entries.filter(open).length, flags: flags.map(r => [r.sourceId, r.candidateId, r.status]),
+  return { open: rows.length, waiting: parked.length,
+    repeatedToday: parked.filter(e => missed.has(String(e.sourceId)) && e.waitingForEvidence.date < date).length,
+    flags: flags.map(r => [r.sourceId, r.candidateId, r.status]),
     groups: Object.fromEntries(order.map(g => [g, rows.filter(e => group(e) === g).map(e => e.sourceId)])) }
 }
 

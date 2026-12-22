@@ -75,13 +75,13 @@ test('quoted Type Beat titles can search without the free tag, retaining style a
 })
 
 test('stagnant recovery spends at most one combined filter on punctuation of the same single', async () => {
-  for (const song of [film, beat]) {
+  for (const song of [film, beat]) for (const empty of [true, false]) {
     const queries = []
     await findTrackMatch(song, async q => {
       queries.push(q)
-      return [response(song, 'Different recording', 'Someone else')]
+      return empty ? [] : [response(song, 'Different recording', 'Someone else')]
     }, {}, { allowAlternateVersions: true })
     assert.equal(queries.filter(q => q.includes('" album:"')).length, 1)
-    assert.ok(queries.length <= 9)
+    assert.ok(queries.length <= (empty ? 12 : 9))
   }
 })

@@ -27,9 +27,11 @@ node scripts/review-delivery.js
 
 去掉 --apply 仅预览。GitHub 不可用时可用 --offline 分析私有历史，不能据此确认当天同步。按写入报告核对来源数、条目数和顺序。回执缺失或不一致时先查 Actions 和 DAILY_RELAY_AUDIT，区分未触发、在途、跳过、冷却、失败和结果未知。继续安全的离线工作。不得用上次写入代替今天。
 
-逐首核对全部漏歌、已导入的低置信度署名和用户纠错，再追踪有新线索的历史条目。先复用已存候选，再查译名、署名、发行资料、曲序和 ISRC。优先处理误配。记录证据、受限范围、未完成原因和下一步。片段受限不能推断整首受限。公共链接不能证明账号可播。不得自动从打分生成身份映射。
+按回执核对全部漏歌。优先检查用户纠错和已导入的低置信度署名。逐首复核新增漏歌和有新证据的旧记录。先复用已存候选，再查译名、署名、发行资料、曲序和 ISRC。优先处理误配。记录证据、受限范围、未完成原因和下一步。片段受限不能推断整首受限。公共链接不能证明账号可播。不得自动从打分生成身份映射。
 
-在工作目录保存 JSON 数组，用 --decisions 文件名.json 配合 --apply 归档。每条含 date、sourceId、candidateId、verdict、evidence 和可选 next。verdict 可为 verified-identity、wrong-track、wrong-artist、alternate-version、restricted、lead、unresolved。无候选时用 unresolved，省略 candidateId 并给出 next。决策保留历史，不会写入歌单。相同输入重复执行不会复制记录。
+在工作目录保存 JSON 数组，用 --decisions 文件名.json 配合 --apply 归档。每条含 date、sourceId、candidateId、verdict、evidence 和可选 next。verdict 可为 verified-identity、wrong-track、wrong-artist、alternate-version、restricted、lead、unresolved。无候选时用 unresolved，省略 candidateId 并给出 next。只有完成核验后才用 unresolved 或 restricted。后者仅用于身份已确认且明确不可播的版本。网络中断、冷却和预算不足导致的未完成项仍在待办。复核操作不会写入歌单。
+
+已查无解的曲目按来源 ID 原地保存结论，计入 waiting，移出 open。重复漏歌只更新最近日期，不追加待办、检索记录或日报清单。单独保留每日实际写入回执。只有实质性元数据变化、可信新候选、可播变化、新发行线索或纠错才重开。新线索用 lead 和候选 ID 记录。可疑的实际写入仍需检查。汇报新增、重开和解决数量，重复项仅报总数。
 
 ### 只读 Spotify 查询
 
@@ -41,4 +43,4 @@ node scripts/review-delivery.js
 
 有证据的缺陷当轮修复，加入正反例并比较每曲成本。验证完整录音、艺人、语言、版本与可播性。运行不带 --apply 的复核回放、`node scripts/benchmark-matcher.js`、`node scripts/benchmark-matcher.js --pool`、`node --test test/*.test.js` 和 `node scripts/verify-cloud-payload.js`。调查回退，测试失败或有冲突则保留现场。没有可靠修复就不提交。
 
-仅推送本轮脱敏技术改动到 aaronsxzhao/neteast-spotify 的 main，核对远端 SHA 和 [两个发布渠道](releases.md)。报告实际写入比例、所有漏歌与误配结论、历史进展、已验证可播和离线可恢复数量、请求成本、测试与交付。对有阻塞的部分保留待办，避免逐日重复同一查询。
+仅推送本轮脱敏技术改动到 aaronsxzhao/neteast-spotify 的 main，核对远端 SHA 和 [两个发布渠道](releases.md)。报告实际写入比例、新漏歌与误配结论、历史进展、已验证可播和离线可恢复数量、请求成本、测试与交付。对尚未查完的部分保留待办，避免逐日重复同一查询。

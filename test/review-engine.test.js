@@ -93,7 +93,8 @@ test('missing candidate records a next action without inventing a Spotify ID or 
   assert.equal(row.reviewHistory.length, 1)
   assert.equal(row.reviewHistory[0].previousAction.type, 'search')
   assert.equal(row.status, 'searched-no-confirmed-recording')
-  assert.equal(reviewQueue(ledger, date).open, 1)
+  assert.equal(reviewQueue(ledger, date).open, 0)
+  assert.equal(reviewQueue(ledger, date).waiting, 1)
 })
 
 test('workspace comparison preserves existing edits and reports an unexpected branch or status change', async () => {
@@ -103,4 +104,103 @@ test('workspace comparison preserves existing edits and reports an unexpected br
   assert.deepEqual(result.addedBranches, ['other'])
   assert.deepEqual(result.changed, ['M  local', '?? extra'])
   assert.deepEqual(result.missing, [' M local'])
+})
+
+const tomorrow = '2026-12-23'
+const unresolved = { date, sourceId: 8, verdict: 'unresolved', evidence: 'unrelated cover', next: 'new edition' }
+const plausible = { id: candidateId, primaryMatch: true, difference: 900, title: 1, playable: false }
+function report(ledger, day, patch = {}) {
+  const song = { id: 8, name: 'Winter', artists: ['Singer'], album: 'Record', titles: ['Winter', '冬'],
+    durationMs: 175000, diagnostics: { candidates: [plausible] }, ...patch }
+  const run = { date: day, finishedAt: day + 'T02:00:00Z', ok: true, playlistId: 'p', sourceCount: 2, matchedCount: 1,
+    matches: [{ source: { id: 1 }, spotify: { id: 'one' } }], unmatched: [song] }
+  return mergeReport(ledger, { playlistId: 'p', lastSuccessfulRun: run }, day)
+}
+
+test('reviewed misses remain searchable but do not regrow the queue, dates, reports or notes', () => {
+  const ledger = { entries: [] }
+  report(ledger, date)
+  assert.equal(reviewQueue(ledger, date).open, 1)
+  feedback(ledger, unresolved)
+  const snapshot = structuredClone(ledger.entries[0])
+  report(ledger, tomorrow, { titles: ['冬', 'WINTER'], diagnostics: { candidates: [
+    { id: 'noise', primaryMatch: false, title: 0.3 }, { ...plausible, score: 0.91 }] } })
+  feedback(ledger, { ...unresolved, date: tomorrow })
+  assert.deepEqual(ledger.entries, [{ ...snapshot, lastMissDate: tomorrow }])
+  const queue = reviewQueue(ledger, tomorrow)
+  assert.equal(queue.open, 0)
+  assert.equal(queue.waiting, 1)
+  assert.equal(queue.repeatedToday, 1)
+  assert.deepEqual(Object.values(queue.groups).flat(), [])
+  assert.deepEqual(ledger.receipts[tomorrow][0].missed, [8])
+  assert.deepEqual(ledger.receipts[tomorrow][0].imported, [1])
+  feedback(ledger, { ...unresolved, date: tomorrow, evidence: 'no official counterpart' })
+  assert.equal(ledger.entries[0].reviewHistory.length, 1)
+  assert.equal(ledger.entries[0].waitingForEvidence.evidence, 'no official counterpart')
+})
+
+test('only material changes or a new credible lead reopen a miss once and preserve previous evidence', () => {
+  for (const patch of [{ artists: ['New Singer'] }, { titles: ['Winter', '冬', 'Hiver'] },
+    { album: 'Reissue' }, { durationMs: 174900 }, { name: 'Winter II' },
+    { diagnostics: { candidates: [{ ...plausible, playable: true }] } },
+    { diagnostics: { candidates: [{ ...plausible, id: 'Y'.repeat(22) }] } }]) {
+    const ledger = { entries: [] }
+    report(ledger, date)
+    feedback(ledger, unresolved)
+    report(ledger, tomorrow, patch)
+    report(ledger, tomorrow, patch)
+    assert.deepEqual(reviewQueue(ledger, tomorrow).groups.today, [8])
+    assert.equal(reviewQueue(ledger, tomorrow).waiting, 0)
+    assert.equal(ledger.entries.length, 1)
+    assert.equal(ledger.entries[0].missReports.length, 2)
+    assert.equal(ledger.entries[0].reviewHistory[0].evidence, unresolved.evidence)
+    feedback(ledger, { ...unresolved, date: tomorrow })
+    assert.equal(reviewQueue(ledger, tomorrow).open, 0)
+  }
+})
+
+test('a reviewed restriction is not an identity alert, listener corrections and new evidence take priority', () => {
+  for (const verdict of ['lead', 'wrong-track', 'wrong-artist']) {
+    const ledger = { entries: [] }
+    report(ledger, date)
+    const decision = { ...unresolved, candidateId, verdict: 'restricted', evidence: 'market' }
+    feedback(ledger, decision)
+    feedback(ledger, { ...decision, date: tomorrow })
+    assert.equal(Object.values(ledger.identityReviews)[0].decisions.length, 1)
+    assert.deepEqual(reviewQueue(ledger, date).flags, [])
+    assert.equal(reviewQueue(ledger, date).open, 0)
+    feedback(ledger, { ...decision, date: tomorrow, verdict, evidence: 'listener' })
+    const queue = reviewQueue(ledger, tomorrow)
+    assert.deepEqual(queue.flags, [[8, candidateId, verdict]])
+    assert.deepEqual(queue.groups.actionable, [8])
+    assert.throws(() => feedback(ledger, decision), /Stale/)
+  }
+})
+
+test('a market restriction closes only on a verified write of that exact track', () => {
+  for (const [id, flagged, confirmed] of [[candidateId, false, true], [candidateId, true, false], ['other', false, false]]) {
+    const ledger = { entries: [] }
+    report(ledger, date)
+    feedback(ledger, { ...unresolved, candidateId, verdict: 'restricted' })
+    const run = { date: tomorrow, ok: true, playlistId: 'p', sourceCount: 1, matchedCount: 1, unmatched: [],
+      matches: [{ source: { id: 8 }, spotify: { id }, searchDiagnostics: { identityReviewRequired: flagged } }] }
+    mergeReport(ledger, { playlistId: 'p', lastSuccessfulRun: run }, tomorrow)
+    assert.equal(ledger.entries[0].status === 'imported-confirmed', confirmed)
+    assert.equal(reviewQueue(ledger, tomorrow).waiting, confirmed ? 0 : 1)
+    assert.equal(reviewQueue(ledger, tomorrow).flags.length, flagged ? 1 : 0)
+  }
+})
+
+test('a checked lead stays out of alerts across repeated misses without muting listener corrections', () => {
+  const ledger = { entries: [] }
+  report(ledger, date)
+  const lead = { ...unresolved, candidateId, verdict: 'lead', evidence: 'playlist mention' }
+  feedback(ledger, lead)
+  feedback(ledger, unresolved)
+  feedback(ledger, { ...lead, date: tomorrow })
+  report(ledger, tomorrow)
+  assert.deepEqual(reviewQueue(ledger, tomorrow).flags, [])
+  assert.equal(reviewQueue(ledger, tomorrow).open, 0)
+  feedback(ledger, { ...lead, verdict: 'wrong-track', date: tomorrow })
+  assert.equal(reviewQueue(ledger, tomorrow).flags.length, 1)
 })

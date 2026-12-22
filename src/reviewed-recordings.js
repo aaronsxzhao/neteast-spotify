@@ -86,7 +86,9 @@ const recordings = [
     source: { id: 2788529, name: "Loving Strangers", artists: ["Jocelyn Pook", "Russian Red"], album: "Habitación En Roma", durationMs: 239000 },
     target: { id: "5quSebVkMjqDdc7JwPGgQV", name: "Loving Strangers", artists: ["Russian Red"],
       artistIds: ["47wB3vlOd130dM3k5fADQw"], album: "Habitación En Roma", albumId: "7B63OUx67Z3AeNh6DWg0Xu", durationMs: 239080 },
-    evidence: "docs/catalog-review-2026-12-08.md",
+    alternate: { id: "0PpDlU1d96vDp1xTOp3fCj", album: "Tarifa Groove Collections 11",
+      albumId: "4nXvf4f86n8xxFTpYGriwX", durationMs: 229213 },
+    evidence: "docs/catalog-identities.md",
     verifiedAt: "2026-12-19T10:56:12.609Z",
   },
   {
@@ -234,6 +236,30 @@ export function reviewedRecording(song) {
   if (row && sameSource(song, row.source)) return row
 }
 
+// These releases are retrieval leads only, never approval to play them.
+// Keep track/artist/album IDs bound to their original source. See docs/catalog-identities.md.
+const secondary = new Map([
+  ['4989685', {
+    source: { name: 'ロマンティックあげるよ', artists: ['橋本潮'], album: 'ドラゴンボール全曲集', durationMs: 230066 },
+    editions: [
+      { id: '6jrUkiTkD90JPUWcPfO8w1', artist: '6rh54tROaLOFxWkHMPIs3q', album: '1r6tlmd0G6GGLisI6zBg6j', duration: 240453 },
+      { id: '2AjDoF7ztOsQONrBb5yMfO', artist: '3bLgzFw53ebHGdsJxGeNVS', album: '7vBIXQY4Fzvs6NZzkSTyUf', duration: 240453 },
+      { id: '74J7y0GHbxsLdhJzU8ayqd', artist: '3bLgzFw53ebHGdsJxGeNVS', album: '7I0rhR7ROC1jJGKEHYVQDW', duration: 229200 },
+    ],
+  }],
+])
+
+export function secondaryEditions(song) {
+  const row = secondary.get(String(song.id))
+  return row && sameSource(song, row.source) ? row.editions : []
+}
+
+export function validSecondary(edition, candidate) {
+  return candidate.id === edition.id && candidate.artists?.length === 1 && candidate.artists[0].id === edition.artist &&
+    candidate.album?.id === edition.album && candidate.duration_ms === edition.duration &&
+    candidate.is_playable === true && !candidate.restrictions?.reason
+}
+
 // A slash is also used in translations, band names and medleys. Only expand
 // reviewed sources with independent evidence of the complete release order.
 const sequences = [{
@@ -281,7 +307,9 @@ export function reviewedCandidate(song, candidate) {
   // An album counterpart shares the ordered credits and artist ID. If its
   // title includes an edition suffix, match that reviewed title verbatim.
   const edition = candidate.id === alternate?.id ? alternate : target
-  if (edition === alternate && !target.primaryArtistId) return null
+  // A verified release may bind the whole roster instead of a single
+  // primary ID. Reuse that stronger identity for the alternate too.
+  if (edition === alternate && !target.primaryArtistId && !target.artistIds?.length) return null
   // A second pressing can change both catalog IDs. Only a verified recording
   // code, full artist IDs, release metadata and position can bridge that gap.
   if (candidate.id !== edition.id) {
