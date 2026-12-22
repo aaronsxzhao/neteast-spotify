@@ -45,7 +45,10 @@ if (head() !== release.sourceCommit) {
   const { version, sourceCommit } = release
   const entries = await cloudEntries(process.cwd(), { build: { version, sourceCommit } })
   await writeFile(cloudPath, JSON.stringify(entries))
-  await writeFile(notesPath, notes)
+  const recovery = process.env.DAILY_RELAY_RECOVERY_RUN
+  if (recovery && (!/^\d+$/.test(recovery) || cloudOnly || apiOwner() !== repository.split('/')[0])) throw Error('Invalid recovery account')
+  function apiOwner() { return gh(['api', 'user', '--jq', '.login']) }
+  await writeFile(notesPath, notes + (recovery ? '\n本次安装包由维护者在本地 Apple Silicon Mac 按相同提交和测试流程构建。[原任务](https://github.com/' + repository + '/actions/runs/' + recovery + ') 未能分配到机器。\n' : ''))
   // Assets are present before the draft is made public. Never modify an old
   // release's files; reruns get a separate build-attempt version.
   const paths = cloudOnly ? [cloudPath] : [release.zip, release.checksum, cloudPath]

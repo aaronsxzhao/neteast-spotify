@@ -1,4 +1,4 @@
-import { mkdtemp, rm, readFile } from 'node:fs/promises'
+import { mkdtemp, rm, readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
 import assert from 'node:assert/strict'
@@ -16,6 +16,12 @@ function localGet(url, headers) {
 }
 
 const root = path.resolve(process.argv[2])
+const tests = await readdir(path.join(root, 'test')).catch(error => {
+  if (error.code === 'ENOENT') return []
+  throw error
+})
+assert.ok(!tests.some(name => name.startsWith('installer') || /^review-(catchup|engine)\./.test(name)),
+  'Maintainer tests must not ship in the app')
 const { createInstallerServer } = await import(path.join(root, 'src/installer-server.js'))
 const directory = await mkdtemp(path.join(os.tmpdir(), 'relay-bundle-smoke-'))
 let app

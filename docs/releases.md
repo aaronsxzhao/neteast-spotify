@@ -5,7 +5,7 @@
 | 渠道 | 运行环境 | 版本清单 | 附件 |
 |---|---|---|---|
 | 云端程序 | Ubuntu，Node 22 | daily-relay-releases/cloud.json | cloud-v 标签下的云端 JSON |
-| [安装包](https://github.com/aaronsxzhao/neteast-spotify/releases?q=macOS) | macOS 15 arm64，Node 22 | daily-relay-releases/latest.json | v 标签下的 ZIP、SHA-256 和兼容旧客户端的云端 JSON |
+| [安装包](https://github.com/aaronsxzhao/neteast-spotify/releases?q=macOS) | [macOS 26 arm64](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)，Node 22 | daily-relay-releases/latest.json | v 标签下的 ZIP、SHA-256 和兼容旧客户端的云端 JSON |
 
 两个任务分别安装锁定依赖、运行全量回归和隔离部署测试。Mac 另验证包内 Node、GitHub CLI、网易云依赖、模拟扫码和空白账号启动。包未公证。发布只用工作流自带的 GitHub 令牌，不读取音乐凭证或调用音乐服务。
 
@@ -26,3 +26,9 @@
 新部署时勾选「允许云端自动使用新版本」，或对已有云端部署确认一次同名选项。之后每次每日工作流通过预检时在 GitHub 上检查发布版。受信任的来源是本项目的 GitHub Releases。选择较新的带校验值的云端包，校验发布提交、包摘要和托管路径，安装锁定依赖并运行云端测试。全部通过后，才把该版本用于本次同步。检查、下载或测试失败时，工作流使用已安装并通过测试的版本。工作流摘要显示实际选择的版本。
 
 云端检查在 GitHub 上完成，关机时照常运行。旧安装需要这一次部署来安装更新入口。未来日常更新覆盖同步程序和它的依赖。Mac App 本身、安装入口及 GitHub 定时模板的升级仍可通过安装助手或已有授权的维护者完成。
+
+## Mac 任务没有分配到机器
+
+维护者可在 Apple Silicon Mac 使用 Node 22 和 pnpm 9.15.9 执行 `node scripts/recover-macos.js RUN_ID --publish`。仅在维护者明确授权本地发布后使用。脚本核对维护者身份、干净的 main、运行提交、云端包摘要以及 GitHub 未分配机器的取消记录。已执行过构建步骤、主动取消或测试失败均不能走这个入口。
+
+脚本从该提交导出独立目录，重新安装锁定依赖，执行全量测试、隔离验证和真实打包。通过相同的发布程序核对附件并更新安装包渠道，注明本机构建来源。原 Actions 记录保留。发布后再次执行交付检查。

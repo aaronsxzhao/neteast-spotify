@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { cloudEntries } from '../src/installer-payload.js'
 import { copyPortableDependencies } from './portable-dependencies.js'
 
 if (process.platform !== 'darwin') throw new Error('Build this bundle on macOS for the target architecture.')
@@ -23,9 +24,17 @@ const tools = JSON.parse(await readFile(path.join(root, '.build-tools', 'tools.j
 await mkdir(path.join(app, 'Contents', 'MacOS'), { recursive: true })
 await mkdir(path.join(resources, 'runtime'), { recursive: true })
 // Explicit allowlist: never copy the working directory, .git, .data or user state.
-for (const entry of ['src', 'test', 'installer', 'scripts', '.github', 'package.json', 'pnpm-lock.yaml', 'docs', 'README.md']) {
-  await cp(path.join(root, entry), path.join(resources, entry), { recursive: true, filter: source => !source.includes('citypop-cover-prompt') &&
-    !/[/\\](?:catalog-review-|review-backlog|review-(?:[a-z]+\.js|(?:catchup|engine)\.test\.js)$|daily-review\.md$)/.test(source) })
+// Only the actual deployment tests and fixtures are needed on a friend's Mac.
+// Never ship maintainer tools, installer test data, reports or release jobs.
+const deployment = await cloudEntries(root, { build })
+const files = ['src', 'installer', 'package.json', 'pnpm-lock.yaml', 'README.md',
+  'docs/friend-installer.md', 'docs/github-actions.md', 'docs/releases.md',
+  'scripts/installer-launcher.js', 'scripts/verify-cloud-payload.js', 'scripts/verify-bundle.js',
+  'scripts/prepare-cloud-runtime.js', '.github/workflows/daily-sync.yml',
+  ...deployment.map(e => e.path).filter(name => name.startsWith('test/'))]
+for (const entry of files) {
+  await mkdir(path.dirname(path.join(resources, entry)), { recursive: true })
+  await cp(path.join(root, entry), path.join(resources, entry), { recursive: true })
 }
 await copyPortableDependencies(path.join(root, 'node_modules'), path.join(resources, 'node_modules'))
 // Share the existing UI, copying only the served frontend assets (no design sources).

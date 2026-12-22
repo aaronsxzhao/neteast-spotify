@@ -106,7 +106,7 @@ test('active runs and concurrent code changes stop upgrades and leave the schedu
 test('release workflow tests, verifies, builds and only then publishes without music credentials', async () => {
   const workflow = await readFile('.github/workflows/release-macos.yml', 'utf8')
   assert.match(workflow, /branches: \[main\]/)
-  assert.match(workflow, /runs-on: macos-15/)
+  assert.match(workflow, /runs-on: macos-26/)
   assert.match(workflow, /github.repository == 'aaronsxzhao\/neteast-spotify'/)
   const [linux, mac] = workflow.split('\n  release:')
   assert.match(linux, /runs-on: ubuntu-latest/)
@@ -119,4 +119,21 @@ test('release workflow tests, verifies, builds and only then publishes without m
   assert.ok(!/DAILY_RELAY_CONFIG|DAILY_RELAY_STATE_KEY|MUSIC_U/.test(workflow))
   const build = await readFile('scripts/build-macos.js', 'utf8')
   for (const check of ['verify-cloud-payload.js', 'verify-bundle.js', 'build-info.json', 'sha256', 'git']) assert.ok(build.includes(check))
+})
+
+test('Mac recovery accepts hosted capacity cancellation only after verified cloud delivery', async () => {
+  const { validateRecovery } = await import('../scripts/recover-macos.js')
+  const run = { repository: { full_name: 'aaronsxzhao/neteast-spotify' }, path: '.github/workflows/release-macos.yml',
+    head_branch:'main', head_sha:'abc', run_number: 61, run_attempt: 1, status:'completed' }
+  const cloud = { name: 'cloud', conclusion: 'success' }
+  const mac = { name: 'release', conclusion: 'cancelled', steps: [] }
+  const notes = [{message:'The job was not acquired by Runner of type hosted even after multiple attempts'}]
+  assert.equal(validateRecovery(run,[cloud,mac],notes,'abc'), '61.1')
+  for (const change of [{conclusion:'failure'}, {conclusion:'success'}, {runner_name:'mac'}, {steps:[{}]}]) {
+    assert.throws(() => validateRecovery(run,[cloud,{ ...mac,...change }],notes,'abc'))
+  }
+  assert.throws(() => validateRecovery(run,[mac],notes,'abc'))
+  assert.throws(() => validateRecovery(run,[cloud,mac],[],'abc'))
+  assert.throws(() => validateRecovery(run,[cloud,mac],notes,'stale'))
+  assert.throws(() => validateRecovery({...run,head_branch:'other'},[cloud,mac],notes,'abc'))
 })
