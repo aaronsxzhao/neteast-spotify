@@ -2,6 +2,18 @@
 // from score alone: each row requires an independently checked recording.
 const recordings = [
   {
+    // The project and platform credits belong to this studio release only.
+    source: { id: 2097814963, name: '单身旅记', artists: ['八仙 8Immortals'], album: '单身旅记',
+      durationMs: 238956, edition: '录音室版' },
+    target: { id: '5NwebCtC7RF78RRTCcgPc6', name: '单身旅记 - 录音室版',
+      artists: ['保质期艺术家', '八仙8Immortals', '网易音乐人'],
+      artistIds: ['5tcIdHcEbbXTiOAmwMMT3D', '1WNGzGFLVVbuComaiSZ4Iz', '1840oxJvI0wXiRU42BSmoY'],
+      album: '单身旅记 (录音室版)', albumId: '6YoPqxzNKlbx3XXgzAmWI3',
+      durationMs: 238956, isrc: 'HKG731662363', disc: 1, track: 1 },
+    evidence: 'https://music.amazon.com/albums/B0D84RF224',
+    verifiedAt: '2026-12-23',
+  },
+  {
     source: { id: 2650437343, name: "真夜中のドア～Stay With Me (Single Version)", artists: ["松原みき"], album: "松原みき Meets 林哲司", durationMs: 276240 },
     target: { id: "1UDNwC9TW69EW7Qvw2X9YJ", name: "Mayonaka no Door~stay with me - Single ver.", artists: ["Miki Matsubara"],
       artistIds: ["4hUmsYcvD8C5zuVSP93jb1"], album: "Light Mellow Miki Matsubara", albumId: "5qQpJjYO87p0SamuFVk9GF",
@@ -227,6 +239,8 @@ if (bySource.size !== recordings.length) throw new Error('Duplicate reviewed Net
 const clean = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim()
 const roster = artists => JSON.stringify(artists.map(clean))
 function sameSource(song, source) {
+  if (source.edition && ![song.alia, song.alias, song.tns, song.transNames]
+    .some(names => Array.isArray(names) && names.includes(source.edition))) return false
   return clean(song.name) === clean(source.name) && Number(song.dt || song.duration) === source.durationMs &&
     clean(song.al?.name || song.album?.name) === clean(source.album) &&
     roster((song.ar || song.artists || []).map(a => a.name)) === roster(source.artists)
@@ -307,6 +321,8 @@ export function reviewedCandidate(song, candidate) {
   // An album counterpart shares the ordered credits and artist ID. If its
   // title includes an edition suffix, match that reviewed title verbatim.
   const edition = candidate.id === alternate?.id ? alternate : target
+  if (row.source.edition && (candidate.external_ids?.isrc !== edition.isrc ||
+    candidate.disc_number !== edition.disc || candidate.track_number !== edition.track)) return null
   // A verified release may bind the whole roster instead of a single
   // primary ID. Reuse that stronger identity for the alternate too.
   if (edition === alternate && !target.primaryArtistId && !target.artistIds?.length) return null

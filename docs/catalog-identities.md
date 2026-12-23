@@ -276,3 +276,8 @@
 - 《Loving Strangers》有作曲者与演唱者联合署名的[电影资料](https://www.cultura.gob.es/en/dam/jcr%3A2d33e7c1-068f-40b0-99fb-56d720d51cee/Largos2010-FaM_opt72.pdf#page=22)。[Tarifa 合集录音](https://www.youtube.com/watch?v=UDYuTH8M5Y4)署名 Russian Red。只有曲目、专辑、完整表演者 ID、署名和各自的时长全部一致才认可这个版本。此规则不允许把任意合作歌手视作主唱。
 - 橋本潮的《ロマンティックあげるよ》有[再录版本](https://www.youtube.com/watch?v=7p-jT0WjByQ)、[罗马字及演唱者对照](https://www.iconiquestra.org/video/romantic-ageru-yo/)及 [AJF 演出曲序](https://w.atwiki.jp/anisonsetlist/pages/583.html)。[发行资料](https://ototoy.jp/_/default/p/10195)供交叉核对。罗马字标题仅关联原曲，版本后缀和演出曲名中的动画名按通用规则核对。
 - 以上目录 ID 仅用于有预算的查询。候选必须通过身份和可播校验。第二轮查询与其他搜索共用限额。不同版本单独标注。
+
+## 双语乐队发行和录音室联合署名
+
+- [玫瑰岛的双语署名](https://roseisland.bandcamp.com/album/the-last-voyage)和 [We Got a Whole Night 的三曲发行](https://music.apple.com/us/album/1849303219)可交叉核实。[网易云发行](https://music.163.com/album?id=348445479)与 [Spotify 发行](https://open.spotify.com/album/20ocKwca4ClkGmyJM3KKOE)三曲顺序、中文曲名及毫秒时长一致。通用检索规则同时核对双语标题、双语乐队署名和同名发行。只在 Spotify 首碟首轨、中文曲名和乐队名均完全一致、时长完全相同、具备录音编码且明确可播时采用缩写，并标记供复核。不会据此建立全局译名。
+- [《单身旅记》录音室版的发行记录](https://music.amazon.com/albums/B0D84RF224)列有三方联合署名。[网易云原曲](https://music.163.com/song?id=2097814963)的版本备注与 [Spotify 录音](https://open.spotify.com/track/5NwebCtC7RF78RRTCcgPc6)相符。此条采用人工核验的录音映射，核对来源版本、三方署名和 ID、曲序、时长与 ISRC。不会把联合署名里的任意一人推广成主唱，也不使用现场版替代。

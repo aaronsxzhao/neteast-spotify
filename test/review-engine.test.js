@@ -204,3 +204,32 @@ test('a checked lead stays out of alerts across repeated misses without muting l
   feedback(ledger, { ...lead, verdict: 'wrong-track', date: tomorrow })
   assert.equal(reviewQueue(ledger, tomorrow).flags.length, 1)
 })
+
+test('a verified offline selection closes only the exact miss receipt, without creating an import', () => {
+  const ledger = { entries: [] }
+  report(ledger, date)
+  const receipt = structuredClone(ledger.receipts)
+  const note = { date, sourceId: 8, candidateId, verdict: 'verified-identity', offlineRecovery: true, evidence: 'label release' }
+  const track = { id: candidateId, name: 'Winter', artists: [{ name: 'Singer' }], album: { name: 'Record' },
+    duration_ms: 175000, is_playable: true, checkedAt: date + 'T03:00:00Z' }
+  const context = patch => ({ date, tracks: new Map([[candidateId, { ...track, ...patch }]]) })
+  for (const patch of [{ is_playable: undefined }, { is_playable: false }, { name: 'Summer' }, { artists: [{ name: 'Other' }] },
+    { checkedAt: '2026-12-21T00:00:00Z' }, { checkedAt: date + 'T01:00:00Z' }, { restrictions: { reason: 'market' } }]) {
+    assert.throws(() => feedback(structuredClone(ledger), note, context(patch)))
+  }
+  assert.throws(() => feedback(structuredClone(ledger), note))
+  assert.throws(() => feedback(structuredClone(ledger), { ...note, verdict: 'lead' }, context()))
+  feedback(ledger, note, context())
+  feedback(ledger, note, context())
+  assert.deepEqual(ledger.receipts, receipt)
+  assert.equal(reviewQueue(ledger, date).open, 0)
+  assert.equal(reviewQueue(ledger, date).waiting, 0)
+  assert.deepEqual(ledger.entries[0].verifiedCandidateIds, [candidateId])
+  const correction = structuredClone(ledger)
+  feedback(correction, { ...note, offlineRecovery: false, verdict: 'wrong-artist' })
+  assert.equal(reviewQueue(correction, date).open, 1)
+  report(ledger, tomorrow)
+  assert.equal(reviewQueue(ledger, tomorrow).open, 1)
+  assert.deepEqual(reviewQueue(ledger, '2026-12-24').groups.actionable, [8])
+  assert.throws(() => feedback(ledger, note, context()))
+})

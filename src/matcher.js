@@ -509,7 +509,7 @@ function titleMetadata(song) {
       !/^[^《「“"]{1,80}(?:《[^》]+》|「[^」]+」|“[^”]+”|"[^"]+")\s*原曲$/u.test(value.trim()) &&
       !/^(?:TV\s*)?アニメ\s*(?:「[^」]+」|『[^』]+』)\s*(?:OP|ED)\s*\d+\s*テーマ$/iu.test(value.normalize('NFKC').trim()) &&
       !/(?:主题曲|主題曲|片头曲|片尾曲|插曲|OPテーマ|EDテーマ|主題歌|限定パッケージ|iTunes\s+Store|ボーナストラック|bonus\s+track|exclusive\s+release|概念[创創]作集.*作品)/iu.test(value) &&
-      !/^(?:[男女](?:声|聲|生)版|伴奏(?:版)?|现场版|現場版|原唱版|翻唱版|inst\.?|instrumental|karaoke|live(?:\s+version)?|remaster(?:ed)?(?:\s+\d{4})?)$/iu.test(value.trim())))
+      !/^(?:[男女](?:声|聲|生)版|伴奏(?:版)?|现场版|現場版|录音室版|錄音室版|原唱版|翻唱版|inst\.?|instrumental|karaoke|live(?:\s+version)?|remaster(?:ed)?(?:\s+\d{4})?)$/iu.test(value.trim())))
     .map(withoutSaleNote)
 }
 
@@ -831,6 +831,27 @@ function joinedTranslation(song, candidate, sourceNames) {
   })
 }
 
+// The local edition can omit the English halves of both a bilingual EP
+// title and its band's display credit. Neither fragment is a global alias.
+function bilingualBandRelease(song) {
+  const credits = songArtists(song)
+  if (credits.length !== 1 || (song.ar || song.artists).length !== 1 || (song.no > 1) ||
+    literal(song.name) !== literal(songAlbum(song))) return
+  const title = literal(song.name).match(/^(\p{Script=Han}{3,24}) ([a-z]+(?: [a-z]+){1,9})$/u)
+  if (!title || VERSION_LABEL.test(title[2]) ||
+    /\b(?:feat|ft|featuring|live|demo|mix|remix|cover|version|edit|part|instrumental|karaoke)\b/i.test(title[2])) return
+  const band = credits[0].normalize('NFKC').match(/^(\p{Script=Han}{3,16})[a-z]{3,40}(?:乐队|樂隊)$/iu)
+  if (band) return { title: title[1], artist: band[1] }
+}
+
+function matchesBandRelease(pair, candidate) {
+  return pair && candidate.is_playable === true && !candidate.restrictions?.reason &&
+    candidate.artists.length === 1 && candidate.artists[0].id && candidate.album?.id && candidate.id &&
+    candidate.disc_number === 1 && candidate.track_number === 1 &&
+    /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(candidate.external_ids?.isrc) &&
+    candidate.name === pair.title && candidate.album.name === pair.title && candidate.artists[0].name === pair.artist
+}
+
 // A shorter query can find the recording, but its complete edition label
 // must still agree. Retain every word, in order, on both sides.
 const recordingStem = name => String(name).normalize('NFKC').match(
@@ -1125,6 +1146,13 @@ function* planSearch(song, single = verifiedSingleTitle(song)) {
   const paired = target ? combined([target.name], target.artists.slice(0, 1))
     : single ? combined([single], artists.slice(0, 1)) : []
   const metadata = withAliases(combined)
+  const band = bilingualBandRelease(song)
+  if (band) metadata.unshift(...combined([band.title], [band.artist]))
+  // Japanese and Chinese share Han characters. Paired possessives are
+  // retrieval hints only. Keep the full name for scoring and edition checks.
+  const caption = searchTitle(song.name).match(/^([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]{3,48})\s*\(\s*(\p{Script=Han}{3,48})\s*\)$/u)
+  const translated = caption && caption[1].includes('の') && caption[2].includes('的') && !VERSION_LABEL.test(caption[2])
+  if (translated && artists.length) metadata.splice(1, 0, ...combined([caption[1]], [artists[0]]))
   // Reserve one of the existing slots for the base title or a bilingual
   // single's English subtitle. These shorter labels are never scoring aliases.
   const stem = recordingStem(song.name) || editionQuery(song.name)
@@ -1135,7 +1163,7 @@ function* planSearch(song, single = verifiedSingleTitle(song)) {
     metadata.splice(1, 0, combined([subtitle[2]], [credit])[0] + ' Single')
   }
   yield stage('metadata', [...paired, ...metadata])
-  yield stage('title-only', titleOnly(titles))
+  yield stage('title-only', titleOnly(translated ? [titles[0], caption[2], ...titles.slice(1)] : titles))
   yield stage('free-text', withAliases(plain))
 
   const albums = prioritizeNames(songAlbumNames(song)).slice(0, 2)
@@ -1295,6 +1323,7 @@ function prepareSource(song, { manual = true, artistManual = manual } = {}) {
   return {
     song, manual, artistManual, sourceCredits, sourceNames, sourceTitle, reviewedIds, translations, editions: secondaryEditions(song),
     sourceRoster: roster(sourceNames, artistManual), titles: songTitles(song, { manual }),
+    bandRelease: bilingualBandRelease(song),
     neteaseArtists: searchableArtists(song, { manual: artistManual, identity: true }),
     primary: primaryArtistNames(song, { manual: artistManual }),
     primaryHasAlias: artistManual && primaryNames.some(name => catalogAliases(ARTIST_ALIASES, name).length > 0),
@@ -1329,7 +1358,8 @@ function evidence(context, candidate, strictOnly = false) {
   // Without tight timing or a reviewed fingerprint, neither a weak title
   // nor an unidentified lead can be promoted. Keep full diagnostics elsewhere.
   const learned = manual && reviewedIds.length ? reviewedCandidate(song, candidate) : null
-  const prune = strictOnly && !learned && !reviewedIds.includes(candidate.id)
+  const bandRelease = difference === 0 && matchesBandRelease(context.bandRelease, candidate)
+  const prune = strictOnly && !learned && !bandRelease && !reviewedIds.includes(candidate.id)
   if (prune && difference > 2500 && !primaryMatch && !completeRoster) return null
   const saleNote = withoutSaleNote(song.name) !== song.name || withoutSaleNote(candidate.name) !== candidate.name
   let title = bestTitle(song, candidate, titles, false, saleNote)
@@ -1353,6 +1383,11 @@ function evidence(context, candidate, strictOnly = false) {
   let album = 0
   for (const left of albums) for (const right of targetAlbums) album = Math.max(album, similarity(left, right))
   let titleEvidence = null
+  if (bandRelease) {
+    titleEvidence = 'bilingual-band-release'
+    title = 1
+    album = 1
+  }
   const corroborated = matchingCredits && difference <= 250 && candidate.is_playable === true && !candidate.restrictions?.reason
   if (corroborated && difference === 0 && title < 1) {
     titleEvidence = exactTitleEvidence(song, candidate, sourceNames)
@@ -1418,7 +1453,7 @@ function evidence(context, candidate, strictOnly = false) {
   if (learned) title = 1
   const identityEvidence = learned
     ? (reviewedAlternate ? 'reviewed-alternate-fingerprint' : 'reviewed-recording-fingerprint')
-    : corroboratedCredit(song, candidate, { title, album, difference, manual: artistManual })
+    : bandRelease ? 'bilingual-band-release' : corroboratedCredit(song, candidate, { title, album, difference, manual: artistManual })
   if (identityEvidence) { artist = 1; primaryMatch = true; guestOnly = false }
   const crossScript = neteaseArtists.length > 0 && spotifyArtists.length > 0 &&
     neteaseArtists.every((left) => spotifyArtists.every((right) => differentScripts(left, right)))
@@ -1860,7 +1895,7 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
   const finish = match => {
     // Retain the user's cross-language fallback, while making a guessed
     // identity distinguishable from an exact artist or a reviewed credit.
-    if (match.crossLanguage && !match.primaryMatch) identityReviewRequired = true
+    if ((match.crossLanguage && !match.primaryMatch) || match.identityEvidence === 'bilingual-band-release') identityReviewRequired = true
     const usage = { queryCount: searched.size, catalogQueryCount, albumQueryCount: stageCounts['album-traversal'] || 0,
       knownTrackQueryCount: (stageCounts['known-track'] || stageCounts['reviewed-parts'] || 0) + alternateReads, knownTrackStatus,
       queryBudget: limit, queryLimitsApplied, identityReviewRequired, stageQueryCounts: { ...stageCounts }, stoppedStages: [...stoppedStages], queryTrace: [...queryTrace] }

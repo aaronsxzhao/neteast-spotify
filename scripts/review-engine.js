@@ -4,10 +4,11 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { join } from 'node:path'
 import { successfulReceipt } from '../src/receipt.js'
+import { pickBestMatch } from '../src/matcher.js'
 import { dateInTimezone } from '../src/config.js'
 import { inspection, timezone } from './review-context.js'
 import { readJson, updateLedger, backlogFile, exclusive, records } from './review-storage.js'
-import { replay, sourceSong } from './review-replay.js'
+import { replay, sourceSong, tracksFor } from './review-replay.js'
 
 const unresolved = e => !/^(imported-confirmed|verified-playable-offline-recovery-tested)$/.test(e.status)
 const keyOf = (id, target) => String(id) + '/' + target
@@ -124,12 +125,34 @@ export function mergeReport(ledger, sync, date) {
 }
 
 const verdicts = ['verified-identity', 'wrong-track', 'wrong-artist', 'alternate-version', 'restricted', 'lead', 'unresolved']
-export function feedback(ledger, decision) {
+// Require both an independently reviewed identity and a fresh, reproducible strict
+// selection. A receipt remains immutable even when the matcher improves.
+function confirmRecovery(ledger, entry, decision, context) {
+  const { date, sourceId, candidateId, verdict } = decision
+  const receipt = ledger.receipts?.[date]?.at(-1)
+  const miss = entry?.missReports?.at(-1)
+  const track = context?.tracks?.get(candidateId)
+  if (verdict !== 'verified-identity' || context?.date !== date || !receipt?.finishedAt ||
+      !receipt.missed.map(String).includes(String(sourceId)) || miss?.finishedAt !== receipt.finishedAt ||
+      String(miss.source?.id) !== String(sourceId) || !Number.isFinite(Date.parse(receipt.finishedAt)) ||
+      !track || track.id !== candidateId || track.is_playable !== true || track.restrictions?.reason ||
+      dateInTimezone(timezone, new Date(track.checkedAt)) !== date ||
+      Date.parse(track.checkedAt) < Date.parse(receipt.finishedAt)) throw Error('Unverified offline recovery')
+  const source = sourceSong(miss.source)
+  if (!pickBestMatch(source, [track])) throw Error('Recovery failed replay')
+  Object.assign(entry, { source, status: 'verified-playable-offline-recovery-tested', lastEvidenceDate: date,
+    verifiedCandidateIds: [candidateId], recoveryReceipt: receipt.finishedAt, nextAction: null })
+  delete entry.waitingForEvidence
+}
+
+export function feedback(ledger, decision, context) {
   const { sourceId, candidateId, evidence, verdict, date, next } = decision
   if (!/^[1-9]\d*$/.test(sourceId) ||
     !verdicts.includes(verdict) || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
     typeof evidence !== 'string' || !evidence.trim()) throw Error('Invalid review evidence')
   const entry = ledger.entries.find(e => String(e.sourceId) === String(sourceId))
+  if (decision.offlineRecovery != null && typeof decision.offlineRecovery !== 'boolean') throw Error('Invalid recovery flag')
+  if (decision.offlineRecovery && (!/^[a-zA-Z0-9]{22}$/.test(candidateId) || !entry)) throw Error('Invalid recovery')
   const closed = verdict === 'unresolved' || verdict === 'restricted'
   if (!candidateId && verdict === 'unresolved') {
     if (!entry || typeof next !== 'string' || !next.trim()) throw Error('Missing next action')
@@ -149,12 +172,21 @@ export function feedback(ledger, decision) {
   const row = reviews[key] ||= { sourceId, candidateId, decisions: [] }
   const note = { date, verdict, evidence, ...(next && { next }) }
   const last = row.decisions.at(-1)
+  if (decision.offlineRecovery) {
+    if (last?.date > date || date < entry.lastEvidenceDate) throw Error('Stale decision')
+    confirmRecovery(ledger, entry, decision, context)
+  }
   if (row.status === verdict && last?.verdict === verdict && last.evidence === evidence && last.next === note.next &&
     (!entry || !closed || waiting(entry) || last.date === date)) return
   if (last?.date > date || date < entry?.waitingForEvidence?.date) throw Error('Stale decision')
   if (entry && closed) {
     waitForEvidence(entry, { ...decision, next: next || 'Check a new release or availability change' })
   } else if (entry && ['lead', 'wrong-track', 'wrong-artist'].includes(verdict)) {
+    if (verdict !== 'lead' && entry.recoveryReceipt && entry.verifiedCandidateIds?.includes(candidateId)) {
+      delete entry.recoveryReceipt
+      delete entry.verifiedCandidateIds
+      entry.status = 'unexamined'
+    }
     delete entry.waitingForEvidence
     entry.nextAction = { type: 'review-new-evidence', candidateId }
   }
@@ -170,12 +202,19 @@ export function reviewQueue(ledger, date, now = Date.now()) {
   const flags = Object.values(ledger.identityReviews || {}).filter(r =>
     !['verified-identity', 'restricted', 'unresolved'].includes(r.status) &&
     !(r.status === 'lead' && archived.has(String(r.sourceId))))
-  const missed = new Set(ledger.receipts?.[date]?.at(-1)?.missed.map(String))
-  const rows = ledger.entries.filter(e => !waiting(e) && (unresolved(e) || missed.has(String(e.sourceId))))
+  const receipt = ledger.receipts?.[date]?.at(-1)
+  const missed = new Set(receipt?.missed.map(String))
+  const rows = ledger.entries.filter(e => {
+    if (waiting(e)) return false
+    // A later miss needs another investigation even if the review is
+    // interrupted and resumes after midnight.
+    if (e.recoveryReceipt) return e.missReports?.at(-1)?.finishedAt !== e.recoveryReceipt
+    return unresolved(e) || missed.has(String(e.sourceId))
+  })
   const group = e => {
     if (Number(e.retryAt) > now || (typeof e.retryAt === 'string' && Date.parse(e.retryAt) > now)) return 'deferred'
     if (missed.has(String(e.sourceId))) return 'today'
-    if (e.status === 'unexamined' || e.pendingCatalogLead || e.nextAction?.type === 'review-new-evidence') return 'actionable'
+    if (e.status === 'unexamined' || e.recoveryReceipt || e.pendingCatalogLead || e.nextAction?.type === 'review-new-evidence') return 'actionable'
     return 'awaiting-evidence'
   }
   const order = ['today', 'actionable', 'awaiting-evidence', 'deferred']
@@ -198,7 +237,9 @@ async function main() {
   const decisions = options.decisions ? readJson(join(records, safeFile(options.decisions))) : []
   const ingest = ledger => {
     const report = mergeReport(ledger, sync, date)
-    for (const decision of decisions) feedback(ledger, decision)
+    const context = decisions.some(d => d.offlineRecovery) && report
+      ? { date, tracks: tracksFor(options.owner, options.playlist) } : undefined
+    for (const decision of decisions) feedback(ledger, decision, context)
     return { report, ledger }
   }
   const { report, ledger } = options.apply
