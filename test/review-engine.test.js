@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { feedback, mergeReport, reviewQueue } from '../scripts/review-engine.js'
 import { atomicWrite, readJson, exclusive, updateLedger, reviewBudget } from '../scripts/review-storage.js'
-import { tracksFor } from '../scripts/review-replay.js'
+import { replay, tracksFor } from '../scripts/review-replay.js'
 import { RequestSafety } from '../src/request-safety.js'
 
 const date = '2026-12-22', candidateId = 'X'.repeat(22)
@@ -232,4 +232,36 @@ test('a verified offline selection closes only the exact miss receipt, without c
   assert.equal(reviewQueue(ledger, tomorrow).open, 1)
   assert.deepEqual(reviewQueue(ledger, '2026-12-24').groups.actionable, [8])
   assert.throws(() => feedback(ledger, note, context()))
+})
+
+test('only a fresh, explicitly reviewed alternate can close an alternate miss', async () => {
+  const ledger = { entries: [] }
+  report(ledger, date)
+  const snapshot = structuredClone(ledger.receipts)
+  const note = { date, sourceId: 8, candidateId, verdict: 'alternate-version', evidence: 'same performer, live release' }
+  const track = { id: candidateId, name: 'Winter', artists: [{ name: 'Singer' }], album: { name: 'Live' },
+    duration_ms: 181000, is_playable: true, checkedAt: date + 'T03:00:00Z' }
+  const context = patch => ({ date, tracks: new Map([[candidateId, { ...track, ...patch }]]) })
+  feedback(ledger, note)
+  assert.equal(reviewQueue(ledger, date).flags.length, 1)
+  assert.equal(reviewQueue(ledger, date).open, 1)
+  const recovery = { ...note, offlineRecovery: true }
+  for (const patch of [{ album: { name: 'Record' } }, { is_playable: false }, { name: 'Winter (Instrumental)' },
+    { artists: [{ name: 'Someone else' }] }, { checkedAt: date + 'T01:59:00Z' }]) {
+    assert.throws(() => feedback(structuredClone(ledger), recovery, context(patch)))
+  }
+  assert.throws(() => feedback(structuredClone(ledger), { ...recovery, verdict: 'verified-identity' }, context()))
+  feedback(ledger, recovery, context())
+  feedback(ledger, recovery, context())
+  assert.equal(Object.values(ledger.identityReviews)[0].decisions.length, 2)
+  assert.equal(reviewQueue(ledger, date).flags.length, 0)
+  assert.equal(reviewQueue(ledger, date).open, 0)
+  assert.deepEqual(ledger.receipts, snapshot)
+  assert.equal((await replay(ledger, null, {}, context().tracks)).historical, 1)
+  assert.equal((await replay(ledger, null, {}, context({ album: { name: 'Record' } }).tracks)).failures.length, 1)
+  report(ledger, tomorrow)
+  assert.equal(reviewQueue(ledger, tomorrow).open, 1)
+  feedback(ledger, { ...note, date: tomorrow, verdict: 'wrong-track' })
+  assert.equal(reviewQueue(ledger, tomorrow).flags.length, 1)
+  assert.equal(ledger.entries[0].recoveryAlternate, undefined)
 })

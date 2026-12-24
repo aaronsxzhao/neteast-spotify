@@ -2,6 +2,39 @@
 // from score alone: each row requires an independently checked recording.
 const recordings = [
   {
+    source: { id: 3445157240, name: 'GO해', artists: ['YOUNG POSSE'], album: 'GO해', durationMs: 149782 },
+    target: { id: '3ySdjUjy6RJmd5xDfHruWq', name: 'GO AHEAD', artists: ['YOUNG POSSE'],
+      artistIds: ['5bxwvIM9PX0CkpS6f1L2Ff'], album: 'GO AHEAD', albumId: '7kRz62nT3c0UzU1elTvzIu',
+      durationMs: 149782, isrc: 'KRA382604076', disc: 1, track: 1 },
+    evidence: 'https://www.melon.com/album/detail.htm?albumId=14624328',
+    verifiedAt: '2026-12-24',
+  },
+  {
+    // The album spelling differs and shares the single's ISRC.
+    source: { id: 2034314487, name: '未来永劫期待ゼロ', artists: ['みゆはん'], album: '未来永劫期待ゼロ', durationMs: 195483 },
+    target: { id: '6qjHPF8j70hM1tgvOapEHM', name: 'miraieigoh-kitaizaro', artists: ['mewhan'],
+      artistIds: ['13tttiaoECFPQKEigVnYU6'], album: 'miraieigoh-kitaizaro', albumId: '3TXkskvLGxmq0sDwAmTZL0',
+      durationMs: 195483, isrc: 'TCJPU2376557', disc: 1, track: 1 },
+    evidence: 'https://linkco.re/hb6aBVdc?lang=en',
+    verifiedAt: '2026-12-24',
+  },
+  {
+    source: { id: 2066534492, name: 'すれ違い', artists: ['Soala'], album: 'すれ違い', durationMs: 226974 },
+    target: { id: '3HWX8IWqeXR35Jz6IbmnAg', name: 'suretigai', artists: ['Soala'],
+      artistIds: ['5MBWJMHvKch5TJxUPNOVer'], album: 'suretigai', albumId: '7cG1p6YllEi9toP0ZHz1d3',
+      durationMs: 226974, isrc: 'TCJPW2370846', disc: 1, track: 1 },
+    evidence: 'https://music.apple.com/us/song/1698890193',
+    verifiedAt: '2026-12-24',
+  },
+  {
+    source: { id: 22693397, name: 'pipo pipo', artists: ['Serani Poji'], album: 'one-room survival', durationMs: 262640 },
+    target: { id: '7GxUPZNxNPvDToM4FkXE6G', name: 'ぴぽぴぽ', artists: ['Serani Poji'],
+      artistIds: ['6JzJhoOtjzVLZpMi3Ppz3T'], album: 'ワンルームサバイバル', albumId: '2AbeJ3WRfsuNBj60drWwWi',
+      durationMs: 262640, isrc: 'JPX302352350', disc: 1, track: 4 },
+    evidence: 'https://ssm.lnk.to/oneroomsurvival',
+    verifiedAt: '2026-12-24',
+  },
+  {
     // The project and platform credits belong to this studio release only.
     source: { id: 2097814963, name: '单身旅记', artists: ['八仙 8Immortals'], album: '单身旅记',
       durationMs: 238956, edition: '录音室版' },

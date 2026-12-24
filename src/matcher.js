@@ -199,6 +199,8 @@ const DIFFERENT_RECORDINGS = new Map([
 ])
 
 const ARTIST_ALIASES = new Map([
+  ['鈴華ゆう子', ['Yuko Suzuhana']],
+  ['石颖（石大侠）', ['石大侠']],
   ['橋本潮', ['Ushio Hashimoto']],
   ['平井 大', ['HIRAIDAI']],
   ['монеточка', ['Monetochka']],
@@ -1167,12 +1169,12 @@ function* planSearch(song, single = verifiedSingleTitle(song)) {
   yield stage('free-text', withAliases(plain))
 
   const albums = prioritizeNames(songAlbumNames(song)).slice(0, 2)
-  // A translated collaboration can localize every credit as well as the
-  // title. Trade a duplicate title/album filter for one review-only probe.
+  // A translated single may retain only the Latin performer credit.
+  // Trade the repeated title/album filter for a review-only probe.
   const sourceCredits = song.ar || song.artists || []
-  const discover = !target && sourceCredits.length > 1 && metadataTitles.length === 1 &&
-    song.name === songAlbum(song) && songDuration(song) > 0 && artists.length &&
-    sourceCredits.every(a => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(a?.name))
+  const discover = !target && song.name === songAlbum(song) && songDuration(song) > 0 && artists.length &&
+    (sourceCredits.length === 1 ? localizedSolo(song, sourceCredits[0]) :
+      metadataTitles.length === 1 && sourceCredits.every(a => eastAsian.test(a?.name)))
   // Album filters can surface an original recording buried under many live
   // releases. These are retrieval hints, never exemptions from scoring.
   const albumQueries = (credits) => interleave(albums.map(album => [
@@ -1483,7 +1485,14 @@ function evidence(context, candidate, strictOnly = false) {
   // metadata for a matching fingerprint, and preserve any explicit edition.
   const targetLanguage = languageEdition(candidate.name) || learned?.target.language || ''
   const backingConflict = backing !== backingRecording(candidate.name, candidate.album?.name)
-  const versionMismatch = backingConflict || kinds !== recordingKinds(candidate.name, candidate.album?.name) ||
+  // An exact single title repeats the same evidence on both album fields.
+  // A large timing gap, or a switch out of a limited pressing with different
+  // timing, needs the explicit same-performer alternate pass.
+  const changedEdition = difference > 2500 && Number.isFinite(difference) && primaryMatch &&
+    sourceNames.length === 1 && spotifyArtists.length === 1 && normalize(song.name) === normalize(candidate.name) &&
+    ((difference > 8000 && song.name === songAlbum(song) && candidate.name === candidate.album?.name) ||
+      standardPressing(songAlbum(song), candidate.album?.name))
+  const versionMismatch = backingConflict || changedEdition || kinds !== recordingKinds(candidate.name, candidate.album?.name) ||
     (sourceLanguage !== targetLanguage && !(japaneseTitleCorroborated && targetLanguage === 'japanese')) ||
     directorEdition(song.name) !== directorEdition(candidate.name) || animeEdition(song.name) !== animeEdition(candidate.name) || medleyConflict ||
     Boolean(DIFFERENT_RECORDINGS.get(String(song.id))?.has(candidate.id))
@@ -1551,6 +1560,11 @@ function evidence(context, candidate, strictOnly = false) {
 
 // Only a delimited edition suffix. The century can be part of a real title.
 const centuryEdition = /(?:\s+[-–—]\s+(?:20th|21st) century ver(?:sion)?\.?|\s*\((?:20th|21st) century ver(?:sion)?\.?\))$/iu
+
+function standardPressing(source, target) {
+  const limited = String(source || '').normalize('NFKC').match(/^(.+?)\s*\((?:数量限定生産|初回限定|初回生産限定)盤\)$/u)
+  return Boolean(limited && target && normalize(limited[1]) === normalize(target))
+}
 
 function recordingKinds(name = '', album = '') {
   const value = String(name).normalize('NFKC')
@@ -1661,6 +1675,7 @@ const MIX_EDITION = /^(?:instrument(?:al)?|after[ -]hours|club|dance|extended|du
 
 function backingRecording(name, album = '') {
   return BACKING_TRACK.test(String(name).normalize('NFKC')) ||
+    /(?:\s[-–—]\s*|[([]\s*)(?:piano solo|ピアノソロ)\s*[)\]]?$/iu.test(String(name).normalize('NFKC')) ||
     /\b(?:karaoke|backing tracks?|minus one|instrumental versions?|off vocals?)\b|カラオケ|伴奏版|伴奏[集专專]/iu.test(String(album).normalize('NFKC'))
 }
 
@@ -1759,7 +1774,12 @@ function rankAlternates(song, candidates, manual, artistManual, evaluate, record
 export const MAX_SONG_CATALOG_QUERIES = 18
 const STAGE_QUERY_LIMITS = { 'known-track': 1, 'reviewed-parts': 2, metadata: 3, 'title-only': 2, 'free-text': 2, album: 1, 'album-traversal': 3, 'manual-alias': 4, 'second-pass': 3, 'budget-recovery': MAX_SONG_CATALOG_QUERIES }
 
-// A translated title AND performer can score below unrelated covers. If
+const eastAsian = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
+function localizedSolo(song, credit) {
+  return eastAsian.test(song.name) && /\p{Script=Latin}/u.test(credit?.name || '') && !eastAsian.test(credit.name)
+}
+
+// A translated title or performer can score below unrelated covers. If
 // both catalogs use the track title as the release name, retain the lead
 // for human verification. Timing and script alone never grant a match.
 function localizedSingleLeads(song, candidates, evaluate) {
@@ -1767,14 +1787,17 @@ function localizedSingleLeads(song, candidates, evaluate) {
   const credits = song.ar || song.artists || []
   if (!credits.length || !song.name || song.name !== songAlbum(song) ||
     !(songDuration(song) > 0)) return leads
+  const solo = credits.length === 1 && localizedSolo(song, credits[0])
   // A trailing acronym can share the target script, as in 惑星間SA.
   const title = credits.length > 1 ? String(song.name).replace(/[A-Z]{1,4}$/u, '') : song.name
   for (const candidate of candidates) {
     if (!candidate?.id || candidate.is_playable !== true || !playable(candidate) ||
       candidate.artists.length !== credits.length || candidate.name !== candidate.album?.name ||
-      !differentScripts(title, candidate.name) ||
-      !credits.every((credit, i) => credit?.name && candidate.artists[i].id &&
-        differentScripts(credit.name, candidate.artists[i].name))) continue
+      !candidate.name || !candidate.artists.every(a => a.id)) continue
+    const retainedCredit = solo && artistKey(credits[0].name) === artistKey(candidate.artists[0].name) &&
+      !eastAsian.test(candidate.name) && /\p{Script=Latin}/u.test(candidate.name)
+    if (!retainedCredit && (!differentScripts(title, candidate.name) ||
+      !credits.every((credit, i) => credit?.name && differentScripts(credit.name, candidate.artists[i].name)))) continue
     const item = evaluate(candidate)
     if (item.difference <= 250 && item.rejectionReasons.includes('title') &&
       item.rejectionReasons.every(reason => reason === 'title' || reason === 'artist-identity')) leads.add(candidate.id)

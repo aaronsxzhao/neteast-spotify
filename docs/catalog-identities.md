@@ -2,6 +2,19 @@
 
 这里只记录公开曲目元数据与身份依据，不包含账号、Cookie、令牌或密钥。公开页面存在不代表当前账号所在地区可播放；每次真实同步仍经过 Spotify 可播放性与匹配检查。
 
+## 单曲本地化和版本核验
+
+艺人名相同、标题文字体系不同且单曲时长差在 250 毫秒内，可以保留为待核线索。仅靠艺人搜索的结果不进入播放候选。以下四条人工核验的录音只适用于指定来源，不能推广为通用译名。
+
+| 原曲与目录标题 | 发行依据与版本限制 |
+|---|---|
+| GO해 / GO AHEAD | [韩国单曲曲序](https://www.melon.com/album/detail.htm?albumId=14624328)和[英文发行](https://music.amazon.com/tracks/B0HL7XZ1C3)均署名 YOUNG POSSE。选首轨，第二轨伴奏与首轨时长相同。 |
+| 未来永劫期待ゼロ / miraieigoh-kitaizaro | [日文发行](https://www.tunecore.co.jp/the-magazine/newreleases/285319)与[英文单曲](https://linkco.re/hb6aBVdc?lang=en)。单曲拼作 kitaizaro，专辑拼作 kitaizero，两版共用录音编码，选时长与来源一致的单曲。 |
+| すれ違い / suretigai | [Soala 日文发行](https://linkco.re/YF0nf7M6?lang=ja)与[英文发行](https://music.apple.com/us/song/1698890193)均于 2023 年 7 月 24 日发行。选单曲，不用 Studio Session 版。 |
+| pipo pipo / ぴぽぴぽ | [英文目录](https://music.apple.com/us/song/1709921491)与[日文曲序](https://ssm.lnk.to/oneroomsurvival)对应 Serani Poji 专辑第 4 轨，原速版优先。 |
+
+另核验两组艺人署名。鈴華ゆう子与 Yuko Suzuhana 见[双语署名](https://www.youtube.com/watch?v=JxOcRVgG4y8)和[不同规格的专辑曲序](https://yuko-suzuhana.com/discography/cradle_of_eternity/)。数量限定盘转普通盘时长相差 2640 毫秒，标记版本差异，排除钢琴独奏。石颖（石大侠）与石大俠见[双名署名](https://space.mvbox.cn/5817511/yc/8171728.html)和[发行方曲目](https://www.youtube.com/watch?v=6qFVZKUexB8)。《愿为你》两个发行相差 13190 毫秒，只按同曲同主唱的不同版本处理。
+
 ## 跨语言署名与日文姓名空格
 
 艺人名称统一处理汉字、平假名和片假名之间的空格。下面的署名依据只验证身份，版本、时长和市场可播性仍需独立判断。

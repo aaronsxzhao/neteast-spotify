@@ -30,7 +30,7 @@ export function tracksFor(owner, playlist, directories = [join(records, '..'), r
   return tracks
 }
 
-async function check(source, ids, pool) {
+async function check(source, ids, pool, expectedAlternate) {
   if (!ids?.length || !pool.length) return false
   if (reviewedSequence(source)) {
     const result = await findTrackMatch(source, async () => [], {}, {
@@ -39,6 +39,7 @@ async function check(source, ids, pool) {
     return result?.components?.map(t => t.id).join(',') === ids.join(',')
   }
   const result = pickBestMatch(source, pool) || pickAlternateVersion(source, pool)
+  if (expectedAlternate != null && Boolean(result?.alternateVersion) !== expectedAlternate) return false
   return Boolean(result && ids.includes(result.candidate.id))
 }
 
@@ -49,7 +50,7 @@ export async function replay(ledger, report, { owner, playlist }, tracks = track
     if (e.status !== 'verified-playable-offline-recovery-tested') continue
     const ids = e.verifiedCandidateIds || e.verifiedCandidates?.map(t => t.id) || e.candidateIds
     const pool = ids?.map(id => tracks.get(id)).filter(t => t?.is_playable === true && !t.restrictions?.reason) || []
-    if (!await check(e.source, ids, pool)) failures.push({ id: e.sourceId, group: 'history', available: pool.length })
+    if (!await check(e.source, ids, pool, e.recoveryAlternate)) failures.push({ id: e.sourceId, group: 'history', available: pool.length })
     else historical++
   }
   for (const m of report?.matches || []) {

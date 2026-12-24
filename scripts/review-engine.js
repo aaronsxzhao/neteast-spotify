@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { join } from 'node:path'
 import { successfulReceipt } from '../src/receipt.js'
-import { pickBestMatch } from '../src/matcher.js'
+import { pickAlternateVersion, pickBestMatch } from '../src/matcher.js'
 import { dateInTimezone } from '../src/config.js'
 import { inspection, timezone } from './review-context.js'
 import { readJson, updateLedger, backlogFile, exclusive, records } from './review-storage.js'
@@ -125,23 +125,27 @@ export function mergeReport(ledger, sync, date) {
 }
 
 const verdicts = ['verified-identity', 'wrong-track', 'wrong-artist', 'alternate-version', 'restricted', 'lead', 'unresolved']
-// Require both an independently reviewed identity and a fresh, reproducible strict
-// selection. A receipt remains immutable even when the matcher improves.
+// Require an independently reviewed identity and replay the declared version.
+// Never upgrade a substitute to an original or rewrite the import receipt.
 function confirmRecovery(ledger, entry, decision, context) {
   const { date, sourceId, candidateId, verdict } = decision
   const receipt = ledger.receipts?.[date]?.at(-1)
   const miss = entry?.missReports?.at(-1)
   const track = context?.tracks?.get(candidateId)
-  if (verdict !== 'verified-identity' || context?.date !== date || !receipt?.finishedAt ||
+  if (!['verified-identity', 'alternate-version'].includes(verdict) || context?.date !== date || !receipt?.finishedAt ||
       !receipt.missed.map(String).includes(String(sourceId)) || miss?.finishedAt !== receipt.finishedAt ||
       String(miss.source?.id) !== String(sourceId) || !Number.isFinite(Date.parse(receipt.finishedAt)) ||
       !track || track.id !== candidateId || track.is_playable !== true || track.restrictions?.reason ||
       dateInTimezone(timezone, new Date(track.checkedAt)) !== date ||
       Date.parse(track.checkedAt) < Date.parse(receipt.finishedAt)) throw Error('Unverified offline recovery')
   const source = sourceSong(miss.source)
-  if (!pickBestMatch(source, [track])) throw Error('Recovery failed replay')
+  const strict = pickBestMatch(source, [track])
+  const alternate = verdict === 'alternate-version'
+  if (alternate ? strict || !pickAlternateVersion(source, [track])?.alternateVersion : !strict) {
+    throw Error('Recovery failed replay')
+  }
   Object.assign(entry, { source, status: 'verified-playable-offline-recovery-tested', lastEvidenceDate: date,
-    verifiedCandidateIds: [candidateId], recoveryReceipt: receipt.finishedAt, nextAction: null })
+    verifiedCandidateIds: [candidateId], recoveryReceipt: receipt.finishedAt, recoveryAlternate: alternate, nextAction: null })
   delete entry.waitingForEvidence
 }
 
@@ -175,8 +179,10 @@ export function feedback(ledger, decision, context) {
   if (decision.offlineRecovery) {
     if (last?.date > date || date < entry.lastEvidenceDate) throw Error('Stale decision')
     confirmRecovery(ledger, entry, decision, context)
+    note.offlineRecovery = true
   }
   if (row.status === verdict && last?.verdict === verdict && last.evidence === evidence && last.next === note.next &&
+    (!note.offlineRecovery || last.offlineRecovery) &&
     (!entry || !closed || waiting(entry) || last.date === date)) return
   if (last?.date > date || date < entry?.waitingForEvidence?.date) throw Error('Stale decision')
   if (entry && closed) {
@@ -184,6 +190,7 @@ export function feedback(ledger, decision, context) {
   } else if (entry && ['lead', 'wrong-track', 'wrong-artist'].includes(verdict)) {
     if (verdict !== 'lead' && entry.recoveryReceipt && entry.verifiedCandidateIds?.includes(candidateId)) {
       delete entry.recoveryReceipt
+      delete entry.recoveryAlternate
       delete entry.verifiedCandidateIds
       entry.status = 'unexamined'
     }
@@ -193,7 +200,7 @@ export function feedback(ledger, decision, context) {
   if (closed && last?.verdict === verdict) row.decisions[row.decisions.length - 1] = note
   else row.decisions.push(note)
   row.status = verdict
-  if (!closed && verdict !== 'verified-identity') ledger.reviewComplete = false
+  if (!closed && verdict !== 'verified-identity' && !note.offlineRecovery) ledger.reviewComplete = false
 }
 
 export function reviewQueue(ledger, date, now = Date.now()) {
@@ -201,6 +208,7 @@ export function reviewQueue(ledger, date, now = Date.now()) {
   const archived = new Set(parked.map(e => String(e.sourceId)))
   const flags = Object.values(ledger.identityReviews || {}).filter(r =>
     !['verified-identity', 'restricted', 'unresolved'].includes(r.status) &&
+    !(r.status === 'alternate-version' && r.decisions?.at(-1)?.offlineRecovery === true) &&
     !(r.status === 'lead' && archived.has(String(r.sourceId))))
   const receipt = ledger.receipts?.[date]?.at(-1)
   const missed = new Set(receipt?.missed.map(String))
