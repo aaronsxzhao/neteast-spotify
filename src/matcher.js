@@ -199,6 +199,8 @@ const DIFFERENT_RECORDINGS = new Map([
 ])
 
 const ARTIST_ALIASES = new Map([
+  ['ブレッド&バター', ['Bread And Butter', 'Bread & Butter']],
+  ['Tin Pan Alley', ['ティン・パン・アレー']],
   ['鈴華ゆう子', ['Yuko Suzuhana']],
   ['石颖（石大侠）', ['石大侠']],
   ['橋本潮', ['Ushio Hashimoto']],
@@ -510,7 +512,7 @@ function titleMetadata(song) {
     (!LANGUAGE_LABEL.test(value.normalize('NFKC').trim()) &&
       !/^[^《「“"]{1,80}(?:《[^》]+》|「[^」]+」|“[^”]+”|"[^"]+")\s*原曲$/u.test(value.trim()) &&
       !/^(?:TV\s*)?アニメ\s*(?:「[^」]+」|『[^』]+』)\s*(?:OP|ED)\s*\d+\s*テーマ$/iu.test(value.normalize('NFKC').trim()) &&
-      !/(?:主题曲|主題曲|片头曲|片尾曲|插曲|OPテーマ|EDテーマ|主題歌|限定パッケージ|iTunes\s+Store|ボーナストラック|bonus\s+track|exclusive\s+release|概念[创創]作集.*作品)/iu.test(value) &&
+      !/(?:主题曲|主題曲|片[头頭]曲|片尾曲|插曲|OPテーマ|EDテーマ|主題歌|限定パッケージ|iTunes\s+Store|ボーナストラック|bonus\s+track|exclusive\s+release|概念[创創]作集.*作品)/iu.test(value) &&
       !/^(?:[男女](?:声|聲|生)版|伴奏(?:版)?|现场版|現場版|录音室版|錄音室版|原唱版|翻唱版|inst\.?|instrumental|karaoke|live(?:\s+version)?|remaster(?:ed)?(?:\s+\d{4})?)$/iu.test(value.trim())))
     .map(withoutSaleNote)
 }
@@ -687,6 +689,9 @@ function corroboratedCredit(song, candidate, { title, album, difference, manual 
   if (title < 0.98 || album < 0.98 || difference > 2500) return null
   const reviewed = manual && VERIFIED_ROSTERS.get(String(song.id))
   const sourceCredits = songArtists(song)
+  if (difference === 0 && title === 1 && album === 1 && sameBandSingle(song, candidate)) {
+    return 'corroborated-band-suffix'
+  }
   if (difference <= 250 && title === 1 && album === 1 && (song.ar || song.artists)?.length === 1 &&
     candidate.artists.length === 1 && sameBandConjunction(song, candidate, sourceCredits[0], candidate.artists[0].name)) {
     return 'corroborated-band-conjunction'
@@ -846,12 +851,28 @@ function bilingualBandRelease(song) {
   if (band) return { title: title[1], artist: band[1] }
 }
 
-function matchesBandRelease(pair, candidate) {
-  return pair && candidate.is_playable === true && !candidate.restrictions?.reason &&
+function soloLeadTrack(candidate) {
+  return candidate.is_playable === true && !candidate.restrictions?.reason &&
     candidate.artists.length === 1 && candidate.artists[0].id && candidate.album?.id && candidate.id &&
     candidate.disc_number === 1 && candidate.track_number === 1 &&
-    /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(candidate.external_ids?.isrc) &&
+    /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(candidate.external_ids?.isrc)
+}
+
+function matchesBandRelease(pair, candidate) {
+  return pair && soloLeadTrack(candidate) &&
     candidate.name === pair.title && candidate.album.name === pair.title && candidate.artists[0].name === pair.artist
+}
+
+// One distributor can add 樂隊 to an otherwise identical single. Require
+// the entire short credit, not a prefix shared with a member or cover band.
+function sameBandSingle(song, candidate) {
+  const credits = song.ar || song.artists || []
+  if (credits.length !== 1 || song.no > 1 || !soloLeadTrack(candidate) ||
+    song.name !== songAlbum(song) || candidate.name !== candidate.album.name) return false
+  const name = toSimplified(literal(credits[0].name))
+  return /^\p{Script=Han}{3,16}$/u.test(name) && !name.endsWith('乐队') &&
+    toSimplified(literal(candidate.artists[0].name)) === name + '乐队' &&
+    toSimplified(literal(song.name)) === toSimplified(literal(candidate.name))
 }
 
 // A shorter query can find the recording, but its complete edition label
@@ -943,6 +964,20 @@ function sameTitleWithThemeUsage(source, target) {
   const right = themeUsageBase(target)
   return Boolean((left && !right && left === normalize(target)) ||
     (right && !left && right === normalize(source)))
+}
+
+// An OST can index a track by the show's name while the distributor
+// publishes it as a separate single. Require the show AND the same role.
+function soundtrackSingle(song, candidate) {
+  if (!soloLeadTrack(candidate) || !String(songAlbum(song)).includes('《')) return false
+  const album = toSimplified(literal(songAlbum(song))).match(/^《([^《》]+)》(影视剧|电视剧|电影)原声带$/u)
+  if (!album) return false
+  const title = toSimplified(literal(song.name))
+  const suffix = toSimplified(literal(candidate.name)).match(/^(.+?)\s*\((电视剧|电影)《([^《》]+)》(主题曲|片头曲|片尾曲|插曲)\)$/u)
+  if (!suffix || suffix[1] !== title || toSimplified(literal(candidate.album.name)) !== title ||
+    suffix[3] !== album[1] || suffix[2] !== (album[2] === '影视剧' ? '电视剧' : album[2])) return false
+  const usage = '《' + album[1] + '》' + album[2] + suffix[4]
+  return metadataNames(song).some(value => toSimplified(literal(value)) === usage)
 }
 
 const romanParts = new Map()
@@ -1392,7 +1427,8 @@ function evidence(context, candidate, strictOnly = false) {
   }
   const corroborated = matchingCredits && difference <= 250 && candidate.is_playable === true && !candidate.restrictions?.reason
   if (corroborated && difference === 0 && title < 1) {
-    titleEvidence = exactTitleEvidence(song, candidate, sourceNames)
+    titleEvidence = sourceCredits.length === 1 && primaryMatch && soundtrackSingle(song, candidate)
+      ? 'corroborated-soundtrack-single' : exactTitleEvidence(song, candidate, sourceNames)
     if (titleEvidence) title = 1
   }
   if (corroborated && title < 1 && joinedTranslation(song, candidate, sourceNames)) {
@@ -1918,7 +1954,8 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
   const finish = match => {
     // Retain the user's cross-language fallback, while making a guessed
     // identity distinguishable from an exact artist or a reviewed credit.
-    if ((match.crossLanguage && !match.primaryMatch) || match.identityEvidence === 'bilingual-band-release') identityReviewRequired = true
+    if ((match.crossLanguage && !match.primaryMatch) || match.identityEvidence === 'bilingual-band-release' ||
+      match.identityEvidence === 'corroborated-band-suffix') identityReviewRequired = true
     const usage = { queryCount: searched.size, catalogQueryCount, albumQueryCount: stageCounts['album-traversal'] || 0,
       knownTrackQueryCount: (stageCounts['known-track'] || stageCounts['reviewed-parts'] || 0) + alternateReads, knownTrackStatus,
       queryBudget: limit, queryLimitsApplied, identityReviewRequired, stageQueryCounts: { ...stageCounts }, stoppedStages: [...stoppedStages], queryTrace: [...queryTrace] }

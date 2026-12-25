@@ -1,4 +1,4 @@
-import { receiptDecision } from './receipt.js'
+import { receiptDecision, trackFromReceipt } from './receipt.js'
 import { getDailyRecommendations } from './netease.js'
 import { findTrackMatch, sourceSongView, knownTrackIds, pickBestMatch, pickAlternateVersion } from './matcher.js'
 import { cachedTrackIds, saveTrackHints } from './match-cache.js'
@@ -79,12 +79,11 @@ function resumable(saved, signature, songs, sources, legacySignature) {
 function reusableMatch(song, { spotify, alternateVersion, additionalTracks }) {
   // A single stored URI never proves a complete sequence. Recheck both
   // components for a new repair. Sealed checkpoints resume as a unit.
-  if (!trackUri(spotify) || additionalTracks || reviewedSequence(song)) return false
+  if (!trackUri(spotify) || spotify.playable === false || additionalTracks || reviewedSequence(song)) return false
   // Older reports may have only a URI. Reports with metadata must still pass
   // the current rules, so repairing other tracks cannot preserve an old false match.
   if (!spotify.name || !spotify.artists?.length) return true
-  const candidate = { id: spotify.id, name: spotify.name,
-    artists: spotify.artists.map(name => ({ name })), album: { name: spotify.album }, duration_ms: spotify.durationMs }
+  const candidate = trackFromReceipt(spotify)
   return Boolean(pickBestMatch(song, [candidate]) || (alternateVersion && pickAlternateVersion(song, [candidate])))
 }
 

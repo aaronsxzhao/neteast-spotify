@@ -1,3 +1,13 @@
+// Restore the evidence saved by trackSummary for both replay and same-day
+// reuse. Missing availability in an older receipt must stay unknown.
+export function trackFromReceipt(t) {
+  return {
+    id: t.id, name: t.name, album: { name: t.album, id: t.albumId }, duration_ms: t.durationMs,
+    artists: t.artists.map((name, i) => ({ name, id: t.artistIds?.[i] })), is_playable: t.playable,
+    disc_number: t.disc, track_number: t.track, external_ids: { isrc: t.isrc },
+  }
+}
+
 // A date marker alone cannot establish which playlist was written. Unknown
 // outcomes require reconciliation, never an automatic second replacement.
 export function successfulReceipt(sync, date = sync?.lastSuccessfulRun?.date) {

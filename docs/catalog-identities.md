@@ -2,6 +2,13 @@
 
 这里只记录公开曲目元数据与身份依据，不包含账号、Cookie、令牌或密钥。公开页面存在不代表当前账号所在地区可播放；每次真实同步仍经过 Spotify 可播放性与匹配检查。
 
+## 地区发行、乐队署名与影视单曲
+
+- 人工核验的录音映射仅覆盖[《シネマみたいな》原曲](https://music.163.com/song?id=3435909229)。[日文发行资料](https://songdata.io/track/0Od4X4kbtqDaP0aWimHGyO/-feat-by-Teto-Kasane)与 [Taidada 的英文发行署名](https://www.tunecore.co.jp/artists/Taidada?lang=en)可交叉核对。[日文版](https://open.spotify.com/track/0Od4X4kbtqDaP0aWimHGyO)与[英文目录版](https://open.spotify.com/track/1PXewzDWMUzDyDx4fGmrjf)的艺人 ID 不同，录音编码均为 QT66T2670699，时长均为 124800 毫秒。英文版须明确可播，双人署名及 ID、发行信息、录音编码和曲序须吻合。
+- [《我们的盛宴》发行宣传](https://www.sina.cn/news/detail/5369542121358505.html)同时使用盘尼西林和盘尼西林乐队。只在单一署名、同名单曲、标题和时长完全一致、首碟首轨、录音编码及目录 ID 齐全且可播时，接受目标署名多出的“乐队”后缀，并标记复核。此规则不会把成员或致敬乐队当作原艺人。
+- [《你的童话》发行介绍](https://music-tw.line.me/album/7365296)和[片尾曲署名](https://www.youtube.com/watch?v=5AhrNl-HjOI)确认徐佳莹为演唱者。原声带与同名独立单曲的专辑名不同时，要求原声带剧名、来源用途备注、目标标题里的剧名和用途一致，并核对歌手、首轨信息和时长。
+- 两组人工核验的艺人别名为 ブレッド&バター 与 Bread And Butter、Tin Pan Alley 与 ティン・パン・アレー。可核对 [Sony 的 Monday Morning 第 3 轨](https://www.sonymusic.co.jp/artist/bredandbutter/discography/MHCL-642)、[双语乐队署名](https://record-day.jp/item/mhjl-368/)及 [TIN PAN ALLEY 2 第 9 轨](https://www.billboard-japan.com/goods/detail/259239)。其他歌曲仍需单独判断录音与版本。
+
 ## 单曲本地化和版本核验
 
 艺人名相同、标题文字体系不同且单曲时长差在 250 毫秒内，可以保留为待核线索。仅靠艺人搜索的结果不进入播放候选。以下四条人工核验的录音只适用于指定来源，不能推广为通用译名。

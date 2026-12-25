@@ -2,6 +2,7 @@ import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pickBestMatch, pickAlternateVersion, findTrackMatch } from '../src/matcher.js'
 import { reviewedSequence } from '../src/reviewed-recordings.js'
+import { trackFromReceipt } from '../src/receipt.js'
 import { records, readJson } from './review-storage.js'
 
 export function sourceSong(s) {
@@ -54,11 +55,7 @@ export async function replay(ledger, report, { owner, playlist }, tracks = track
     else historical++
   }
   for (const m of report?.matches || []) {
-    const pool = [m.spotify, ...m.additionalTracks || []].map(t => ({
-      id: t.id, name: t.name, album: { name: t.album, id: t.albumId }, duration_ms: t.durationMs,
-      artists: t.artists.map((name,i) => ({ name, id: t.artistIds?.[i] })), is_playable: t.playable,
-      disc_number: t.disc, track_number: t.track, external_ids: { isrc: t.isrc },
-    }))
+    const pool = [m.spotify, ...m.additionalTracks || []].map(trackFromReceipt)
     if (!await check(sourceSong(m.source), pool.map(t => t.id), pool)) failures.push({ id: m.source.id, group: 'receipt' })
     else today++
   }

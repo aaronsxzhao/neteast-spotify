@@ -2,6 +2,18 @@
 // from score alone: each row requires an independently checked recording.
 const recordings = [
   {
+    // The domestic and international releases have distinct track and
+    // artist IDs. Only the confirmed recording code ties the two together.
+    source: { id: 3435909229, name: 'シネマみたいな (feat. 重音テト)', artists: ['怠惰駄堕', '重音テト'],
+      album: 'シネマみたいな (feat. 重音テト)', durationMs: 124800 },
+    target: { id: '1PXewzDWMUzDyDx4fGmrjf', name: 'Cinema (feat. KASANE TETO)', artists: ['Taidada', 'Kasane Teto'],
+      artistIds: ['75uCf2npW3Rhy0448U8WUR', '4JX0GdKx8EduY2Ck7qac4H'], album: 'Cinema (feat. KASANE TETO)',
+      albumId: '6vEw7nWFP7x9RBPBVUNXvz', durationMs: 124800, isrc: 'QT66T2670699', disc: 1, track: 1 },
+    requireRecordingMetadata: true,
+    evidence: 'https://songdata.io/track/0Od4X4kbtqDaP0aWimHGyO/-feat-by-Teto-Kasane',
+    verifiedAt: '2026-12-25',
+  },
+  {
     source: { id: 3445157240, name: 'GO해', artists: ['YOUNG POSSE'], album: 'GO해', durationMs: 149782 },
     target: { id: '3ySdjUjy6RJmd5xDfHruWq', name: 'GO AHEAD', artists: ['YOUNG POSSE'],
       artistIds: ['5bxwvIM9PX0CkpS6f1L2Ff'], album: 'GO AHEAD', albumId: '7kRz62nT3c0UzU1elTvzIu',
@@ -354,7 +366,7 @@ export function reviewedCandidate(song, candidate) {
   // An album counterpart shares the ordered credits and artist ID. If its
   // title includes an edition suffix, match that reviewed title verbatim.
   const edition = candidate.id === alternate?.id ? alternate : target
-  if (row.source.edition && (candidate.external_ids?.isrc !== edition.isrc ||
+  if ((row.source.edition || row.requireRecordingMetadata) && (candidate.external_ids?.isrc !== edition.isrc ||
     candidate.disc_number !== edition.disc || candidate.track_number !== edition.track)) return null
   // A verified release may bind the whole roster instead of a single
   // primary ID. Reuse that stronger identity for the alternate too.
