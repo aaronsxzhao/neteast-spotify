@@ -863,6 +863,47 @@ function matchesBandRelease(pair, candidate) {
     candidate.name === pair.title && candidate.album.name === pair.title && candidate.artists[0].name === pair.artist
 }
 
+// Deliberately partial. Never drop unknown characters or infer kanji readings.
+// The doubled consonant in e.g. いっぽ distinguishes ippo from ipo.
+const syllables = new Map()
+for (const row of [
+  'あいうえお a i u e o', 'かきくけこ ka ki ku ke ko', 'がぎぐげご ga gi gu ge go',
+  'さしすせそ sa shi su se so', 'ざじずぜぞ za ji zu ze zo', 'たちつてと ta chi tsu te to',
+  'だでど da de do', 'なにぬねの na ni nu ne no', 'はひふへほ ha hi fu he ho',
+  'ばびぶべぼ ba bi bu be bo', 'ぱぴぷぺぽ pa pi pu pe po', 'まみむめも ma mi mu me mo',
+  'やゆよ ya yu yo', 'らりるれろ ra ri ru re ro', 'わん wa n',
+]) {
+  const [kana, ...latin] = row.split(' ')
+  for (let i = 0; i < kana.length; i++) syllables.set(kana[i], latin[i])
+}
+const kanaSpelling = memoText(value => {
+  const kana = value.normalize('NFKC').replace(/[ァ-ヶ]/gu, c => String.fromCharCode(c.charCodeAt(0) - 96))
+  if (!/^[ぁ-ゖ]{4,40}$/u.test(kana) || /ん[あいうえおやゆよ]/u.test(kana)) return
+  let result = ''
+  for (let i = 0; i < kana.length; i++) {
+    const doubled = kana[i] === 'っ'
+    if (doubled) i++
+    const part = syllables.get(kana[i])
+    if (!part || (doubled && (!/^[kpst]/.test(part) || part === 'shi'))) return
+    result += doubled ? part[0] + part : part
+  }
+  return result
+})
+
+function kanaLead(song) {
+  const credits = song.ar || song.artists || []
+  if (credits.length !== 1 || song.no > 1 || song.name !== songAlbum(song) || !(songDuration(song) > 0)) return
+  const title = kanaSpelling(song.name)
+  const artist = title && kanaSpelling(credits[0]?.name)
+  if (artist && artist !== title && title.length >= 8 && artist.length >= 6) return { title, artist }
+}
+
+function matchesKanaLead(pair, candidate) {
+  const spelling = value => /^[a-z]+(?: [a-z]+)*$/i.test(value) && value.toLowerCase().replaceAll(' ', '')
+  return pair && soloLeadTrack(candidate) && candidate.name === candidate.album.name &&
+    spelling(candidate.name) === pair.title && spelling(candidate.artists[0].name) === pair.artist
+}
+
 // One distributor can add 樂隊 to an otherwise identical single. Require
 // the entire short credit, not a prefix shared with a member or cover band.
 function sameBandSingle(song, candidate) {
@@ -1185,6 +1226,8 @@ function* planSearch(song, single = verifiedSingleTitle(song)) {
   const metadata = withAliases(combined)
   const band = bilingualBandRelease(song)
   if (band) metadata.unshift(...combined([band.title], [band.artist]))
+  const kana = !target && kanaLead(song)
+  if (kana) metadata.splice(1, 0, ...combined([kana.title], [kana.artist]))
   // Japanese and Chinese share Han characters. Paired possessives are
   // retrieval hints only. Keep the full name for scoring and edition checks.
   const caption = searchTitle(song.name).match(/^([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]{3,48})\s*\(\s*(\p{Script=Han}{3,48})\s*\)$/u)
@@ -1361,6 +1404,7 @@ function prepareSource(song, { manual = true, artistManual = manual } = {}) {
     song, manual, artistManual, sourceCredits, sourceNames, sourceTitle, reviewedIds, translations, editions: secondaryEditions(song),
     sourceRoster: roster(sourceNames, artistManual), titles: songTitles(song, { manual }),
     bandRelease: bilingualBandRelease(song),
+    kana: !reviewedIds.length && kanaLead(song),
     neteaseArtists: searchableArtists(song, { manual: artistManual, identity: true }),
     primary: primaryArtistNames(song, { manual: artistManual }),
     primaryHasAlias: artistManual && primaryNames.some(name => catalogAliases(ARTIST_ALIASES, name).length > 0),
@@ -1395,8 +1439,12 @@ function evidence(context, candidate, strictOnly = false) {
   // Without tight timing or a reviewed fingerprint, neither a weak title
   // nor an unidentified lead can be promoted. Keep full diagnostics elsewhere.
   const learned = manual && reviewedIds.length ? reviewedCandidate(song, candidate) : null
-  const bandRelease = difference === 0 && matchesBandRelease(context.bandRelease, candidate)
-  const prune = strictOnly && !learned && !bandRelease && !reviewedIds.includes(candidate.id)
+  let releaseEvidence
+  if (difference === 0) {
+    if (matchesBandRelease(context.bandRelease, candidate)) releaseEvidence = 'bilingual-band-release'
+    else if (!primaryHasAlias && matchesKanaLead(context.kana, candidate)) releaseEvidence = 'kana-lead-track'
+  }
+  const prune = strictOnly && !learned && !releaseEvidence && !reviewedIds.includes(candidate.id)
   if (prune && difference > 2500 && !primaryMatch && !completeRoster) return null
   const saleNote = withoutSaleNote(song.name) !== song.name || withoutSaleNote(candidate.name) !== candidate.name
   let title = bestTitle(song, candidate, titles, false, saleNote)
@@ -1420,8 +1468,8 @@ function evidence(context, candidate, strictOnly = false) {
   let album = 0
   for (const left of albums) for (const right of targetAlbums) album = Math.max(album, similarity(left, right))
   let titleEvidence = null
-  if (bandRelease) {
-    titleEvidence = 'bilingual-band-release'
+  if (releaseEvidence) {
+    titleEvidence = releaseEvidence
     title = 1
     album = 1
   }
@@ -1491,7 +1539,7 @@ function evidence(context, candidate, strictOnly = false) {
   if (learned) title = 1
   const identityEvidence = learned
     ? (reviewedAlternate ? 'reviewed-alternate-fingerprint' : 'reviewed-recording-fingerprint')
-    : bandRelease ? 'bilingual-band-release' : corroboratedCredit(song, candidate, { title, album, difference, manual: artistManual })
+    : releaseEvidence || corroboratedCredit(song, candidate, { title, album, difference, manual: artistManual })
   if (identityEvidence) { artist = 1; primaryMatch = true; guestOnly = false }
   const crossScript = neteaseArtists.length > 0 && spotifyArtists.length > 0 &&
     neteaseArtists.every((left) => spotifyArtists.every((right) => differentScripts(left, right)))
@@ -1633,6 +1681,11 @@ function sameRecording(left, right) {
 }
 
 function compatibleRelease(left, right, source) {
+  // Identical spelling and timing can still represent distinct masters.
+  if (left.identityEvidence === 'kana-lead-track' || right.identityEvidence === 'kana-lead-track') {
+    return left.candidate.artists[0].id === right.candidate.artists[0].id &&
+      left.candidate.external_ids?.isrc === right.candidate.external_ids?.isrc
+  }
   if (sameRecording(left.candidate, right.candidate)) return true
   if (left.identityEvidence === 'reviewed-complete-roster' && right.identityEvidence === 'reviewed-complete-roster' &&
     normalize(recordingTitle(left.candidate.name)) === normalize(recordingTitle(right.candidate.name)) &&
@@ -1955,7 +2008,7 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
     // Retain the user's cross-language fallback, while making a guessed
     // identity distinguishable from an exact artist or a reviewed credit.
     if ((match.crossLanguage && !match.primaryMatch) || match.identityEvidence === 'bilingual-band-release' ||
-      match.identityEvidence === 'corroborated-band-suffix') identityReviewRequired = true
+      match.identityEvidence === 'corroborated-band-suffix' || match.identityEvidence === 'kana-lead-track') identityReviewRequired = true
     const usage = { queryCount: searched.size, catalogQueryCount, albumQueryCount: stageCounts['album-traversal'] || 0,
       knownTrackQueryCount: (stageCounts['known-track'] || stageCounts['reviewed-parts'] || 0) + alternateReads, knownTrackStatus,
       queryBudget: limit, queryLimitsApplied, identityReviewRequired, stageQueryCounts: { ...stageCounts }, stoppedStages: [...stoppedStages], queryTrace: [...queryTrace] }

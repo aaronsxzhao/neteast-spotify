@@ -2,6 +2,28 @@
 // from score alone: each row requires an independently checked recording.
 const recordings = [
   {
+    // TuneCore lists both translations and the featured voice on track four.
+    source: { id: 2698278489, name: '⊇繧�レよ☆ス〒≠ナょ魔シ去!！⋆。:゜・*☽ (feat. 名前シレズ)',
+      artists: ['佐藤乃子', '名前シレズ'], album: 'WELCOME TO THE INTERNET', track: 4, durationMs: 166666 },
+    target: { id: '7stzSiRBLCkyOWWxmofeVD', name: 'This is a wonderful magic (feat. Namae Shirezu)',
+      artists: ['sato noco', 'Namae Shirezu'], artistIds: ['18VhiGitw1aRTgdMPl49EV', '4J0dqdKJTomhPXDtTDygcW'],
+      album: 'WELCOME TO THE INTERNET', albumId: '4WCHe7sazSX2iDJ5LyCIpo',
+      durationMs: 166666, isrc: 'TCJPG2572019', disc: 1, track: 4 },
+    requireRecordingMetadata: true,
+    evidence: 'https://linkco.re/XTPUNbuC?lang=en',
+    verifiedAt: '2026-12-26',
+  },
+  {
+    // Seven-track album. The two-track single has identical timing but a different ISRC.
+    source: { id: 2040274521, name: 'はじめのいっぽ', artists: ['このきち'], album: 'はじめのいっぽ', track: 1, durationMs: 248111 },
+    target: { id: '6ZSGcsPgflpxEHdZd6d2Io', name: 'Hajimenoippo', artists: ['konokichi'],
+      artistIds: ['4mXVcAUQzvvpc0jG0aidPW'], album: 'Hajimenoippo', albumId: '3y9jd0GLCBt0DnL3JuOoBg',
+      durationMs: 248111, isrc: 'TCJPV2338282', disc: 1, track: 1 },
+    requireRecordingMetadata: true,
+    evidence: 'https://linkco.re/sXRefPd0?lang=en',
+    verifiedAt: '2026-12-26',
+  },
+  {
     // The domestic and international releases have distinct track and
     // artist IDs. Only the confirmed recording code ties the two together.
     source: { id: 3435909229, name: 'シネマみたいな (feat. 重音テト)', artists: ['怠惰駄堕', '重音テト'],
@@ -284,6 +306,7 @@ if (bySource.size !== recordings.length) throw new Error('Duplicate reviewed Net
 const clean = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim()
 const roster = artists => JSON.stringify(artists.map(clean))
 function sameSource(song, source) {
+  if (source.track && song.no && song.no !== source.track) return false
   if (source.edition && ![song.alia, song.alias, song.tns, song.transNames]
     .some(names => Array.isArray(names) && names.includes(source.edition))) return false
   return clean(song.name) === clean(source.name) && Number(song.dt || song.duration) === source.durationMs &&
