@@ -2,6 +2,19 @@
 // from score alone: each row requires an independently checked recording.
 const recordings = [
   {
+    // TuneCore lists English first and Japanese second. Both have the same
+    // vocalist and duration, so the recording code and position are required.
+    source: { id: 2164298706, name: 'Forgotten Words 忘れじの言の葉 (feat. GUMI) [English Ver.]',
+      artists: ['未来古代楽団', 'GUMI'], album: 'Forgotten Words 忘れじの言の葉', track: 1, durationMs: 237377 },
+    target: { id: '5QmxmKB9SOfN0ankT7hyNR', name: 'Forgotten Words (feat. GUMI) - English Ver.',
+      artists: ['Mirai Kodai Orchestra', 'GUMI'], artistIds: ['4w7hVnrigmbR8fHUtt6rLr', '2XEx6N3gknSmtshM0PVuxu'],
+      album: 'Forgotten Words', albumId: '5J293tCRYSM0Y2Kg9Nv9Rs',
+      durationMs: 237377, isrc: 'TCJPA2471508', disc: 1, track: 1 },
+    requireRecordingMetadata: true,
+    evidence: 'https://linkco.re/unQacnpR?lang=en',
+    verifiedAt: '2026-12-27',
+  },
+  {
     // TuneCore lists both translations and the featured voice on track four.
     source: { id: 2698278489, name: '⊇繧�レよ☆ス〒≠ナょ魔シ去!！⋆。:゜・*☽ (feat. 名前シレズ)',
       artists: ['佐藤乃子', '名前シレズ'], album: 'WELCOME TO THE INTERNET', track: 4, durationMs: 166666 },

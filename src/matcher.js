@@ -685,10 +685,32 @@ function sameBandConjunction(song, candidate, left, right) {
     Boolean(literal(songAlbum(song))) && literal(songAlbum(song)) === literal(candidate.album?.name)
 }
 
+// Both leads must be present literally. Only one other credit may drop a
+// local-script prefix, and only on a fully identified, time-identical single.
+function bilingualRosterSingle(song, candidate, credits) {
+  if (credits.length < 3 || credits.length !== candidate.artists.length ||
+    credits.length !== (song.ar || song.artists).length || song.no > 1 ||
+    !identifiedRecording(candidate) || candidate.track_number !== 1 ||
+    song.name !== songAlbum(song) || song.name !== candidate.name || candidate.name !== candidate.album.name) return false
+  const source = credits.map(literal)
+  const target = candidate.artists.map(a => literal(a.name))
+  if (source.includes('') || new Set(source).size !== source.length || new Set(target).size !== target.length ||
+    !source.includes(target[0]) || !target.includes(source[0]) || source[0] === target[0]) return false
+  const missing = source.filter(name => !target.includes(name))
+  const extra = target.filter(name => !source.includes(name))
+  return missing.length === 1 && extra.length === 1 && /^[a-z]{4,}$/u.test(extra[0]) &&
+    /^\p{Script=Han}{2,4}[a-z]+$/u.test(missing[0]) &&
+    !/(?:合唱[团團]|[乐樂][队隊]|楽団|组合|組合|band|choir|orchestra)/u.test(missing[0]) &&
+    joinedBilingualParts(missing[0])[1] === extra[0]
+}
+
 function corroboratedCredit(song, candidate, { title, album, difference, manual }) {
   if (title < 0.98 || album < 0.98 || difference > 2500) return null
   const reviewed = manual && VERIFIED_ROSTERS.get(String(song.id))
   const sourceCredits = songArtists(song)
+  if (difference === 0 && title === 1 && album === 1 && bilingualRosterSingle(song, candidate, sourceCredits)) {
+    return 'bilingual-roster-single'
+  }
   if (difference === 0 && title === 1 && album === 1 && sameBandSingle(song, candidate)) {
     return 'corroborated-band-suffix'
   }
@@ -851,11 +873,17 @@ function bilingualBandRelease(song) {
   if (band) return { title: title[1], artist: band[1] }
 }
 
-function soloLeadTrack(candidate) {
+function identifiedRecording(candidate) {
   return candidate.is_playable === true && !candidate.restrictions?.reason &&
-    candidate.artists.length === 1 && candidate.artists[0].id && candidate.album?.id && candidate.id &&
-    candidate.disc_number === 1 && candidate.track_number === 1 &&
+    candidate.artists.every(a => a.id) && (candidate.artists.length === 1 ||
+      new Set(candidate.artists.map(a => a.id)).size === candidate.artists.length) &&
+    candidate.album?.id && candidate.id && candidate.disc_number === 1 &&
+    Number.isSafeInteger(candidate.track_number) && candidate.track_number > 0 &&
     /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(candidate.external_ids?.isrc)
+}
+
+function soloLeadTrack(candidate) {
+  return candidate.artists.length === 1 && candidate.track_number === 1 && identifiedRecording(candidate)
 }
 
 function matchesBandRelease(pair, candidate) {
@@ -1450,7 +1478,11 @@ function evidence(context, candidate, strictOnly = false) {
   let title = bestTitle(song, candidate, titles, false, saleNote)
   const matchingCredits = completeRoster || (primaryMatch && sourceNames.length === 1 && spotifyArtists.length === 1)
   const hangul = corroboratedHangulSpelling(song, candidate, difference)
-  if (prune && title < 0.78 && !hangul && (!matchingCredits || difference > 2500)) return null
+  const namedSingle = matchingCredits && difference > 2500 && difference <= 8000 &&
+    sourceCredits.length === 1 && (!song.no || song.no === 1) && literal(sourceNames[0]) === literal(spotifyArtists[0]) &&
+    song.name === songAlbum(song) && song.name === candidate.album?.name && soloLeadTrack(candidate) &&
+    sameNamedEdition(song.name, candidate.name)
+  if (prune && title < 0.78 && !hangul && !namedSingle && (!matchingCredits || difference > 2500)) return null
   let artist = completeRoster ? 1 : 0
   for (const left of neteaseArtists) {
     if (artist === 1) break
@@ -1494,7 +1526,7 @@ function evidence(context, candidate, strictOnly = false) {
     titleEvidence = 'corroborated-hangul-initial'
     title = Math.max(title, 0.98)
   }
-  if (title < 1 && matchingCredits && difference <= 2500 && sameNamedEdition(song.name, candidate.name)) {
+  if (namedSingle || (title < 1 && matchingCredits && difference <= 2500 && sameNamedEdition(song.name, candidate.name))) {
     titleEvidence = 'same-named-edition'
     title = 1
   }
@@ -1577,6 +1609,7 @@ function evidence(context, candidate, strictOnly = false) {
     ((difference > 8000 && song.name === songAlbum(song) && candidate.name === candidate.album?.name) ||
       standardPressing(songAlbum(song), candidate.album?.name))
   const versionMismatch = backingConflict || changedEdition || kinds !== recordingKinds(candidate.name, candidate.album?.name) ||
+    arrangement(song.name) !== arrangement(candidate.name) ||
     (sourceLanguage !== targetLanguage && !(japaneseTitleCorroborated && targetLanguage === 'japanese')) ||
     directorEdition(song.name) !== directorEdition(candidate.name) || animeEdition(song.name) !== animeEdition(candidate.name) || medleyConflict ||
     Boolean(DIFFERENT_RECORDINGS.get(String(song.id))?.has(candidate.id))
@@ -1762,6 +1795,33 @@ const VERSION_LABEL = /^inst\.?$|\b(?:live|acoustic|unplugged|remaster\w*|remix|
 // Bounded, complete labels only: never erase a subtitle merely containing mix.
 const MIX_EDITION = /^(?:instrument(?:al)?|after[ -]hours|club|dance|extended|dub|vocal|radio|original|single|album)\s+mix$/i
 
+// Delimited labels can resemble translations. Preserve their identity even
+// when titleVariants supplies the bare composition. Some releases use "edtion".
+const arrangement = memoText(value => {
+  const parts = literal(value).match(/(?:\(([^()]*)\)|\s[-–—]\s+([^()]+))$/u)
+  const label = parts?.[1] || parts?.[2] || ''
+  return /^(?:the [a-z]+ ed(?:i)?tion|from [a-z]+ (?:19|20)\d{2}|piano version|[钢鋼]琴版|氛[围圍]版)$/u.test(label) ? label.replace(/edtion$/, 'edition') : ''
+})
+
+// An exact solo credit can corroborate a different release. Neither a kana
+// spelling nor an arrangement label is proof of the original recording.
+function soloReissue(song, candidate) {
+  if (candidate.artists.length !== 1 || !identifiedRecording(candidate) ||
+    (song.ar || song.artists)?.length !== 1 || !(songDuration(song) > 0) ||
+    literal(songArtists(song)[0]) !== literal(candidate.artists[0].name)) return false
+  const difference = Math.abs(songDuration(song) - candidate.duration_ms)
+  const base = literal(song.name)
+  if (difference <= 2500 && candidate.track_number === 1 && candidate.album?.name) {
+    const kana = base.match(/^([ぁ-ゖァ-ヶ]+)(···|・・・|\.\.\.)?$/u)
+    const spelling = kana && kanaSpelling(kana[1])
+    if (spelling?.length >= 8 && literal(candidate.name) === spelling + (kana[2] ? '...' : '')) return true
+  }
+  const label = arrangement(candidate.name)
+  return /^(?:[钢鋼]琴版|氛[围圍]版)$/u.test(label) && difference <= 18000 &&
+    base.length >= 3 && base === literal(songAlbum(song)) &&
+    literal(candidate.name) === base + ' - ' + label && literal(candidate.album.name) === base + ' (' + label + ')'
+}
+
 function backingRecording(name, album = '') {
   return BACKING_TRACK.test(String(name).normalize('NFKC')) ||
     /(?:\s[-–—]\s*|[([]\s*)(?:piano solo|ピアノソロ)\s*[)\]]?$/iu.test(String(name).normalize('NFKC')) ||
@@ -1840,7 +1900,7 @@ function rankAlternates(song, candidates, manual, artistManual, evaluate, record
     .filter(candidate => literalNames(candidate.artists[0].name).some(name => primaryNames.includes(name)))
     .filter(candidate => languageEdition(song.name) === languageEdition(candidate.name))
     .filter(candidate => bestTitle(song, candidate, titles ??= songTitles(song, { manual }), true) ||
-      concertTheme(song, candidate))
+      soloReissue(song, candidate) || concertTheme(song, candidate))
     .map(candidate => ({ candidate, ...evaluate(candidate) }))
     .filter(match => !match.backingConflict && !match.creditConflict && !match.medleyConflict && !match.partConflict &&
       !match.rejectionReasons.includes('artist-identity') && !match.rejectionReasons.includes('unconfirmed-performer'))
@@ -2008,6 +2068,7 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
     // Retain the user's cross-language fallback, while making a guessed
     // identity distinguishable from an exact artist or a reviewed credit.
     if ((match.crossLanguage && !match.primaryMatch) || match.identityEvidence === 'bilingual-band-release' ||
+      match.identityEvidence === 'bilingual-roster-single' ||
       match.identityEvidence === 'corroborated-band-suffix' || match.identityEvidence === 'kana-lead-track') identityReviewRequired = true
     const usage = { queryCount: searched.size, catalogQueryCount, albumQueryCount: stageCounts['album-traversal'] || 0,
       knownTrackQueryCount: (stageCounts['known-track'] || stageCounts['reviewed-parts'] || 0) + alternateReads, knownTrackStatus,
@@ -2033,7 +2094,7 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
       match.difference <= 4000 && songArtists(song).length === 1 && match.candidate.artists?.length === 1 &&
       normalize(song.name) === normalize(match.candidate.name) &&
       normalize(songAlbum(song)) && normalize(songAlbum(song)) === normalize(match.candidate.album?.name)
-    if (match.difference <= 2500 || verifiedReissue || sameRelease) {
+    if (match.difference <= 2500 || verifiedReissue || sameRelease || match.titleEvidence === 'same-named-edition') {
       return finish({ ...match, searchStage: stage.name, earlyExit })
     }
     return null
