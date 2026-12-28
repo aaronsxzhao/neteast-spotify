@@ -10,6 +10,42 @@ const recording = (name, names, duration_ms, album = name) => ({
 })
 const choose = (song, track) => pickBestMatch(song, [track]) || pickAlternateVersion(song, [track])
 
+test('numbered anniversary versions retain their number across delimiters and never displace the original', async () => {
+  const song = source('Silver Line', ['Artist'], 200000)
+  const original = recording(song.name, ['Artist'], 201000, 'First Release')
+  const version = { ...recording('Silver Line - 21st Anniversary Version', ['Artist'], song.dt), id: 'later' }
+  const reissue = { ...song, name: 'Silver Line (21st Anniversary Ver.)' }
+  assert.equal(pickBestMatch(reissue, [version])?.candidate, version)
+  assert.equal(pickBestMatch(reissue, [original]), null)
+  assert.equal(pickBestMatch(reissue, [{ ...version, name: 'Silver Line [22nd Anniversary Version]' }]), null)
+  for (const name of [version.name, 'Silver Line（23rd Anniversary ver.）', 'Silver Line [10th Anniversary Version]']) {
+    const track = { ...version, name }
+    assert.equal(pickBestMatch(song, [track]), null)
+    assert.equal(pickAlternateVersion(song, [track])?.alternateVersion, true)
+    assert.equal(pickBestMatch(song, [track, original])?.candidate, original)
+  }
+  const cached = await findTrackMatch(song, () => assert.fail('unexpected search'), {}, {
+    knownIds: [version.id], allowAlternateVersions: true,
+    findKnownTracks: async (_, { takeQuery }) => { assert.ok(takeQuery()); return [version] },
+  })
+  assert.equal(cached?.alternateVersion, true)
+  assert.equal(cached?.searchDiagnostics.catalogQueryCount, 1)
+})
+
+test('anniversary metadata cannot license another title, singer, language or backing track', () => {
+  const song = source('Silver Line', ['Artist'], 200000)
+  const target = recording('Silver Line - 10th Anniversary Version', ['Artist'], song.dt)
+  for (const change of [
+    { name: 'Silver Line - 10th Anniversary Song' }, { name: 'Silver Line - 10th Anniversary' },
+    { name: 'Silver Line Part 2 - 10th Anniversary Version' },
+    { name: 'Silver Line (Japanese Version) - 10th Anniversary Version' },
+    { artists: [{ name: 'Another' }, { name: 'Artist' }] }, { is_playable: false },
+    { album: { name: 'Karaoke - Backing Tracks' } },
+  ]) assert.equal(choose(song, { ...target, ...change }), null, JSON.stringify(change))
+  const compilation = { ...target, name: song.name, album: { name: '10th Anniversary Edition' } }
+  assert.equal(pickBestMatch(song, [compilation])?.candidate, compilation)
+})
+
 test('reordered co-billing requires both literal leads and the complete single', async () => {
   const song = source('雨后晴天', ['North', '林以晨river', 'West'], 198333)
   const track = recording(song.name, ['West', 'North', 'River'], song.dt)

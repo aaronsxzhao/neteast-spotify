@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { normalize, pickBestMatch, scoreCandidate, similarity, songSearchQueries, songTitles, titleVariants, songSearchStages, findTrackMatch } from '../src/matcher.js'
+import { normalize, pickBestMatch, pickAlternateVersion, scoreCandidate, similarity, songSearchQueries, songTitles, titleVariants, songSearchStages, findTrackMatch } from '../src/matcher.js'
 
 const song = {
   name: 'Blinding Lights',
@@ -82,6 +82,11 @@ test('cross-catalog alias matches English and Japanese Rainy Saturday titles', (
   }
   assert.ok(scoreCandidate(junkoSource, japaneseCandidate) > 0.85)
   assert.ok(scoreCandidate(tetsujiSource, englishCandidate) > 0.8)
+  // VAP describes this as a new recording of the Back Mirror track.
+  // https://store.vap.co.jp/syousai.asp?item=VPCC-87160
+  assert.equal(pickBestMatch(tetsujiSource, [englishCandidate]), null)
+  assert.equal(pickAlternateVersion(tetsujiSource, [englishCandidate])?.alternateVersion, true)
+  assert.equal(pickAlternateVersion(junkoSource, [englishCandidate]), null)
 })
 
 test('cross-catalog aliases match Korean titles and romanized artists', () => {

@@ -982,10 +982,22 @@ function sameRemasteredRelease(song, candidate) {
     literal(candidate.name) === literal(song.name) + ' - ' + album[2]
 }
 
+// Only a complete track suffix identifies an anniversary recording. Keep
+// the number for strict comparison, including when the brackets differ.
+const anniversaryVersion = memoText(value => {
+  const title = value.normalize('NFKC').trim()
+  if (!/anniversary/i.test(title)) return
+  const suffix = title.match(/\(([^()]*)\)$|\[([^\[\]]*)\]$|【([^【】]*)】$|<([^<>]*)>$|〈([^〈〉]*)〉$|《([^《》]*)》$|\s[-–—]\s*([^()–—-]+)$/u)
+  if (!suffix?.index) return
+  const label = suffix.slice(1).find(Boolean)?.trim()
+  const number = label?.match(/^([1-9]\d{0,2})(?:st|nd|rd|th)\s+anniversary\s+ver(?:sion)?\.?$/iu)?.[1]
+  if (number) return { number, base: title.slice(0, suffix.index).trimEnd() }
+})
+
 const recordingTitle = memoText(value => {
   // Strip a clearly delimited edition suffix, not ordinary song subtitles.
   // Version compatibility is checked separately using title AND album context.
-  return stripBracketedEditions(canonicalLanguageTitle(stripPromotionLabel(value)))
+  return stripBracketedEditions(canonicalLanguageTitle(stripPromotionLabel(anniversaryVersion(value)?.base ?? value)))
     .replace(/\s+[-–—]\s*M-\d+\s+Director['’]s\s+Edit\.?\s+Version\s*$/iu, '')
     .replace(/\s*(?:[-–—]|\()\s*(?:(?:19|20)\d{2}\s+)?(?:live|acoustic|unplugged|remaster(?:ed|ing)?)\b.*$/i, '').trim()
 })
@@ -1413,7 +1425,7 @@ function titleSimilarity(left, right, requireFullTitle) {
   const [short, long] = a.length < b.length ? [a, b] : [b, a]
   if (long.startsWith(short + ' ')) {
     const tail = long.slice(short.length + 1)
-    if (!/^(?:(?:19|20)\d{2} )?(?:single|album|new|original|studio|radio|edit|mix|extended|remix|ver|remaster(?:ed)?|\d{1,3}(?:st|nd|rd|th) anniversary)$/u.test(tail) &&
+    if (!/^(?:(?:19|20)\d{2} )?(?:single|album|new|original|studio|radio|edit|mix|extended|remix|ver|remaster(?:ed)?)$/u.test(tail) &&
       !short.endsWith(' ' + tail) && short !== tail) return 0
   }
   return similarity(left, right)
@@ -1609,6 +1621,7 @@ function evidence(context, candidate, strictOnly = false) {
     ((difference > 8000 && song.name === songAlbum(song) && candidate.name === candidate.album?.name) ||
       standardPressing(songAlbum(song), candidate.album?.name))
   const versionMismatch = backingConflict || changedEdition || kinds !== recordingKinds(candidate.name, candidate.album?.name) ||
+    anniversaryVersion(song.name)?.number !== anniversaryVersion(candidate.name)?.number ||
     arrangement(song.name) !== arrangement(candidate.name) ||
     (sourceLanguage !== targetLanguage && !(japaneseTitleCorroborated && targetLanguage === 'japanese')) ||
     directorEdition(song.name) !== directorEdition(candidate.name) || animeEdition(song.name) !== animeEdition(candidate.name) || medleyConflict ||
@@ -1843,7 +1856,7 @@ const stripBracketedEditions = memoText(value => {
 })
 
 const compositionTitle = memoText(value => {
-  return stripBracketedEditions(canonicalLanguageTitle(searchTitle(value))).replace(centuryEdition, '')
+  return stripBracketedEditions(canonicalLanguageTitle(searchTitle(anniversaryVersion(value)?.base ?? value))).replace(centuryEdition, '')
     .replace(/\s*[-–—]\s*Anime\s+Ver(?:sion)?\.?\s*[-–—]?\s*$/iu, '')
     .replace(/\s+[-–—]\s*M-\d+\s+Director['’]s\s+Edit\.?\s+Version\s*$/iu, '')
     .replace(/\s+[-–—]\s*([^()\[\]]+)$/u, (full, label) => MIX_EDITION.test(label.trim()) || /^inst\.?$/i.test(label.trim()) ? '' : full)
