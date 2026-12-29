@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "release": {
-    "tag_name": "cloud-v1.2.0-build.69.1",
-    "target_commitish": "93cf166875b1df4e6765381364f47fac08efe728",
+    "tag_name": "cloud-v1.2.0-build.70.1",
+    "target_commitish": "5830bc510c91bdb9a9d91150375ba626113d3d38",
     "draft": false,
     "assets": [
       {
-        "name": "Daily-Relay-1.2.0-build.69.1-cloud.json",
-        "browser_download_url": "https://github.com/aaronsxzhao/neteast-spotify/releases/download/cloud-v1.2.0-build.69.1/Daily-Relay-1.2.0-build.69.1-cloud.json",
-        "digest": "sha256:5c3c858f404b19932cf19c549784d1a6f9ba5fb47054b3adf81eb072864377aa",
-        "size": 1461467,
+        "name": "Daily-Relay-1.2.0-build.70.1-cloud.json",
+        "browser_download_url": "https://github.com/aaronsxzhao/neteast-spotify/releases/download/cloud-v1.2.0-build.70.1/Daily-Relay-1.2.0-build.70.1-cloud.json",
+        "digest": "sha256:fa63a98f2754eccf10ee8b7dfa73d39639d13b3643a70119df4f62f1c2aba76a",
+        "size": 1469660,
         "state": "uploaded"
       }
     ]
