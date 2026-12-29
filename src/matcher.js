@@ -1013,6 +1013,18 @@ function sameNamedEdition(left, right) {
   return bracket === dash && /\b(?:version|ver\.?)$/u.test(bracket)
 }
 
+// A concert descriptor can live in an alias instead of the track title.
+// Require the exact venue, year and concert release. This supplies only the
+// live bit, never permission to ignore a remix, language or other change.
+function sameConcert(song, candidate) {
+  const album = literal(songAlbum(song))
+  if (!album || album !== literal(candidate.album?.name) ||
+    (song.no && song.no !== candidate.track_number)) return false
+  const suffix = literal(candidate.name).match(/^(.+) [-–—] (live at (.+) \/ (?:19|20)\d{2})$/u)
+  return Boolean(suffix && suffix[1] === literal(song.name).replace(/ collaboration$/, '') &&
+    album.endsWith(' at ' + suffix[3]) && metadataNames(song).slice(1).some(t => literal(t) === suffix[2]))
+}
+
 function directorEdition(value) {
   return String(value).normalize('NFKC').match(/(?:\(|\s+[-–—]\s*)M-(\d+)\s+Director['’]s\s+Edit\.?\s+Version\s*(?:\)|$)/iu)?.[1] || ''
 }
@@ -1361,7 +1373,11 @@ function rostersAgree(left, right) {
   return left.every(names => assign(names, new Set()))
 }
 
-const splitCredit = memoText(name => name.split(/\s*[,&]\s*/).filter(Boolean))
+// Keep a terminal generational suffix on a personal name in its own slot.
+// "A, B" and "A & B" remain joint credits. Never drop the suffix itself.
+const splitCredit = memoText(name => name
+  .replace(/^([\p{L}.'’\-]+(?:\s+[\p{L}.'’\-]+)+),\s*((?:jr|sr)\.?)$/iu, '$1 $2')
+  .split(/\s*[,&]\s*/).filter(Boolean))
 function roster(artists, manual) {
   const expanded = artists.flatMap(splitCredit)
   return expanded.length >= 2 ? expanded.map(manual ? creditNames : literalNames) : null
@@ -1518,6 +1534,15 @@ function evidence(context, candidate, strictOnly = false) {
     album = 1
   }
   const corroborated = matchingCredits && difference <= 250 && candidate.is_playable === true && !candidate.restrictions?.reason
+  // A distributor may spell out the single cut only on its compilation.
+  // Require a complete recording and matching solo credit, not a general
+  // removal of version labels from either title.
+  if (corroborated && title < 1 && sourceNames.length === 1 && spotifyArtists.length === 1 &&
+    literal(sourceNames[0]) === literal(spotifyArtists[0]) &&
+    literal(candidate.name) === literal(song.name) + ' - single version' && identifiedRecording(candidate)) {
+    titleEvidence = 'corroborated-single-cut'
+    title = 1
+  }
   if (corroborated && difference === 0 && title < 1) {
     titleEvidence = sourceCredits.length === 1 && primaryMatch && soundtrackSingle(song, candidate)
       ? 'corroborated-soundtrack-single' : exactTitleEvidence(song, candidate, sourceNames)
@@ -1620,7 +1645,10 @@ function evidence(context, candidate, strictOnly = false) {
     sourceNames.length === 1 && spotifyArtists.length === 1 && normalize(song.name) === normalize(candidate.name) &&
     ((difference > 8000 && song.name === songAlbum(song) && candidate.name === candidate.album?.name) ||
       standardPressing(songAlbum(song), candidate.album?.name))
-  const versionMismatch = backingConflict || changedEdition || kinds !== recordingKinds(candidate.name, candidate.album?.name) ||
+  const targetKinds = recordingKinds(candidate.name, candidate.album?.name)
+  const concert = kinds[0] === '0' && targetKinds[0] === '1' && corroborated && completeRoster && primaryMatch &&
+    title === 1 && identifiedRecording(candidate) && sameConcert(song, candidate)
+  const versionMismatch = backingConflict || changedEdition || (concert ? '1' + kinds.slice(1) : kinds) !== targetKinds ||
     anniversaryVersion(song.name)?.number !== anniversaryVersion(candidate.name)?.number ||
     arrangement(song.name) !== arrangement(candidate.name) ||
     (sourceLanguage !== targetLanguage && !(japaneseTitleCorroborated && targetLanguage === 'japanese')) ||
@@ -1748,10 +1776,33 @@ function compatibleRelease(left, right, source) {
     Math.abs(songDuration(source) - a.duration_ms) <= 2500 && Math.abs(songDuration(source) - b.duration_ms) <= 2500
 }
 
+// A named compilation can put its collection label before or after the
+// name. Do not equate arbitrary subtitles or generic "Greatest Hits" alone.
+function compilationName(album, artists) {
+  const parts = literal(album).split(/\s*:\s*/u)
+  if (parts.length !== 2) return ''
+  const label = part => part === 'greatest hits' || artists.some(a => part === 'the best of ' + literal(a.name))
+  if (label(parts[0]) === label(parts[1])) return ''
+  return label(parts[0]) ? parts[1] : parts[0]
+}
+
 function strongerSourceEvidence(best, rival, source) {
   const a = best.candidate, b = rival.candidate
   if (a.artists?.[0]?.id && b.artists?.[0]?.id && a.artists[0].id !== b.artists[0].id) return false
   const names = candidate => (candidate.artists || []).map(artist => artistKey(artist.name)).sort().join('|')
+  // Prefer a clearly named collection only among complete, identical billed
+  // lineups. A reordered roster must account for the featured artist too.
+  if (best.difference <= 250 && rival.difference > 250 && rival.difference <= 2500 &&
+    (!source.no || source.no === a.track_number) &&
+    best.title === 1 && rival.title === 1 && best.score > rival.score && identifiedRecording(a) && identifiedRecording(b) &&
+    a.artists.length === b.artists.length && a.artists.every((artist, i) => artist.id === b.artists[i].id) &&
+    names(a) === names(b) && rostersAgree(songArtists(source).map(literalNames), a.artists.map(t => literalNames(t.name))) &&
+    normalize(recordingTitle(a.name)) === normalize(recordingTitle(b.name)) &&
+    recordingKinds(a.name, a.album.name) === recordingKinds(b.name, b.album.name)) {
+    const name = compilationName(songAlbum(source), a.artists)
+    if (name.length >= 8 && name === compilationName(a.album.name, a.artists) &&
+      name !== compilationName(b.album.name, b.artists) && name !== literal(b.album.name)) return true
+  }
   // A source-aligned release can outrank a remaster/compilation with the same
   // complete credits and recording title. This is a preference, not a claim
   // that all reissues share an ISRC; ties and conflicting recordings stay open.

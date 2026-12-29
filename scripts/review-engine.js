@@ -46,12 +46,20 @@ export function waitForEvidence(row, { date, evidence, next, verdict = 'unresolv
   if (row.status === 'unexamined') row.status = 'searched-no-confirmed-recording'
 }
 
-function hasNewEvidence(row, source) {
+function hasNewEvidence(row, source, reviews) {
   const previous = row.waitingForEvidence
   const song = sourceSong(source)
   if (previous.release !== release(song) || clues(song).some(c => !previous.clues.includes(c))) return true
   const seen = new Set([...previous.candidates, ...(row.reviewedCandidateIds || []), ...(row.rejectedCandidateIds || [])])
-  return promising(source).some(t => !seen.has(t.id) || (t.playable === true && !previous.playable.includes(t.id)))
+  return promising(source).some(t => {
+    // A second pressing can have been checked directly without appearing
+    // in the previous search's short list. Only suppress an unchanged denial.
+    const restricted = reviews?.[keyOf(row.sourceId, t.id)]?.status === 'restricted'
+    if (restricted && t.playable === true) return true
+    if (t.playable === false && (restricted ||
+      row.historyReview?.verified?.some(v => v.id === t.id && v.available === false))) return false
+    return !seen.has(t.id) || (t.playable === true && !previous.playable.includes(t.id))
+  })
 }
 
 export function recordFlags(ledger, matches, date) {
@@ -105,7 +113,7 @@ export function mergeReport(ledger, sync, date) {
       byId.set(String(s.id), e)
     }
     if (waiting(e)) {
-      if (!hasNewEvidence(e, s)) {
+      if (!hasNewEvidence(e, s, ledger.identityReviews)) {
         if (!e.lastMissDate || date > e.lastMissDate) e.lastMissDate = date
         continue
       }

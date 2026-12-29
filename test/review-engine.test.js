@@ -159,6 +159,25 @@ test('only material changes or a new credible lead reopen a miss once and preser
   }
 })
 
+test('directly checked restricted pressings stay quiet until new evidence or playback returns', () => {
+  for (const historical of [false, true]) {
+    const ledger = { entries: [] }
+    report(ledger, date, { diagnostics: { candidates: [] } })
+    const row = ledger.entries[0]
+    if (historical) row.historyReview = { verified: [{ id: candidateId, available: false }] }
+    feedback(ledger, historical ? unresolved : { ...unresolved, verdict: 'restricted', candidateId })
+    const snapshot = structuredClone(row)
+    report(ledger, tomorrow)
+    assert.deepEqual(row, { ...snapshot, lastMissDate: tomorrow })
+    assert.equal(reviewQueue(ledger, tomorrow).repeatedToday, 1)
+    for (const candidate of [{ ...plausible, playable: true }, { ...plausible, id: 'Z'.repeat(22) }]) {
+      const copy = structuredClone(ledger)
+      report(copy, '2026-12-24', { diagnostics: { candidates: [plausible, candidate] } })
+      assert.deepEqual(reviewQueue(copy, '2026-12-24').groups.today, [8])
+    }
+  }
+})
+
 test('a reviewed restriction is not an identity alert, listener corrections and new evidence take priority', () => {
   for (const verdict of ['lead', 'wrong-track', 'wrong-artist']) {
     const ledger = { entries: [] }
