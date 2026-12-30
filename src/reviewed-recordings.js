@@ -2,6 +2,21 @@
 // from score alone: each row requires an independently checked recording.
 const recordings = [
   {
+    // The original release bills the band. The session credits identify
+    // Souichi Noriki and vocalist Yurie Kokubu, not interchangeable solo acts.
+    // https://jazzshiryokan.net/jazzDB/disc_detail.php?recordID=R22793
+    source: { id: 1980004799, name: 'You Need Me', artists: ['野力奏一', '国分友里恵'],
+      album: 'Noriki', track: 1, durationMs: 295896 },
+    target: { id: '2U8Q1DYVNLaUbImlFfY0hW', name: 'YOU NEED ME', artists: ['Noriki'],
+      artistIds: ['5l9VJDyuWpDcLRRMPV4iWo'], album: 'ノリキ', albumId: '6lxQfXC6TPFnNPtH4afah7',
+      durationMs: 293466, isrc: 'JPTO09529220', disc: 1, track: 1 },
+    compilation: { id: '48OEwwsCiRwL82VzbE5XFs', album: 'Pacific Coast Fusion Drive',
+      albumId: '4uuUTNIFvR4d1igJAwSm10', disc: 1, track: 3, evidence: 'https://music.amazon.com/albums/B0GV24HB82' },
+    requireRecordingMetadata: true,
+    evidence: 'https://www.qobuz.com/jp-ja/album/noriki-noriki/j0ual9vhw68hb',
+    verifiedAt: '2026-12-30',
+  },
+  {
     // TuneCore lists English first and Japanese second. Both have the same
     // vocalist and duration, so the recording code and position are required.
     source: { id: 2164298706, name: 'Forgotten Words 忘れじの言の葉 (feat. GUMI) [English Ver.]',
@@ -398,10 +413,18 @@ export function matchesSequencePart(sequence, index, track) {
 export function reviewedCandidate(song, candidate) {
   const row = reviewedRecording(song)
   if (!row || !candidate.id) return null
-  const { target, alternate } = row
+  const { target, alternate, compilation } = row
   // An album counterpart shares the ordered credits and artist ID. If its
   // title includes an edition suffix, match that reviewed title verbatim.
-  const edition = candidate.id === alternate?.id ? alternate : target
+  let edition = candidate.id === alternate?.id ? alternate : target
+  // A verified compilation can move a track. Only its release coordinates
+  // can differ. Never relax the title, artist IDs, ISRC or exact running time.
+  if (candidate.id === compilation?.id) {
+    if (!row.requireRecordingMetadata || !target.isrc || !target.artistIds?.length ||
+      !compilation.albumId || !compilation.disc || !compilation.track) return null
+    const { id, album, albumId, disc, track } = compilation
+    edition = { ...target, id, album, albumId, disc, track }
+  }
   if ((row.source.edition || row.requireRecordingMetadata) && (candidate.external_ids?.isrc !== edition.isrc ||
     candidate.disc_number !== edition.disc || candidate.track_number !== edition.track)) return null
   // A verified release may bind the whole roster instead of a single

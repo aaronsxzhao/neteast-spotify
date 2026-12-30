@@ -199,6 +199,10 @@ const DIFFERENT_RECORDINGS = new Map([
 ])
 
 const ARTIST_ALIASES = new Map([
+  // https://1fct.net/artists/analogfish
+  ['アナログフィッシュ', ['Analogfish']],
+  // https://www.jvcmusic.co.jp/-/Discography/A000884/VICJ-77039.html
+  ['阿川泰子', ['Yasuko Agawa']],
   ['ブレッド&バター', ['Bread And Butter', 'Bread & Butter']],
   ['Tin Pan Alley', ['ティン・パン・アレー']],
   ['鈴華ゆう子', ['Yuko Suzuhana']],
@@ -1606,6 +1610,9 @@ function evidence(context, candidate, strictOnly = false) {
   const secondary = context.editions.find(e => e.id === candidate.id)
   const reviewedAlternate = learned?.alternate?.id && candidate.id === learned.alternate.id
   if (learned) title = 1
+  // A verified localized release outranks its compilation even if the
+  // transliterated album name shares no characters with the original.
+  if (learned?.compilation && candidate.id === learned.target.id) album = 1
   const identityEvidence = learned
     ? (reviewedAlternate ? 'reviewed-alternate-fingerprint' : 'reviewed-recording-fingerprint')
     : releaseEvidence || corroboratedCredit(song, candidate, { title, album, difference, manual: artistManual })
@@ -1726,7 +1733,10 @@ function standardPressing(source, target) {
 
 function recordingKinds(name = '', album = '') {
   const value = String(name).normalize('NFKC')
-  const context = `${value} ${album}`.normalize('NFKC')
+  // "Live" is a verb in a parenthetical album subtitle like "Live to Be
+  // Free". Preserve independent concert evidence in the title and album.
+  const release = String(album).normalize('NFKC').replace(/\(live\s+to\s+be\s+(?=[a-z]+\))/giu, '(')
+  const context = `${value} ${release}`
   return [
     /\blive\b|\bunplugged\b|现场|現場|ライブ/i.test(context),
     /\bacoustic\b|\bunplugged\b|不插电|不插電|アコースティック/i.test(context),
@@ -1861,9 +1871,11 @@ const MIX_EDITION = /^(?:instrument(?:al)?|after[ -]hours|club|dance|extended|du
 
 // Delimited labels can resemble translations. Preserve their identity even
 // when titleVariants supplies the bare composition. Some releases use "edtion".
+const datedStudio = /^(?:19|20)\d{2} studio version$/u
 const arrangement = memoText(value => {
   const parts = literal(value).match(/(?:\(([^()]*)\)|\s[-–—]\s+([^()]+))$/u)
   const label = parts?.[1] || parts?.[2] || ''
+  if (datedStudio.test(label)) return label
   return /^(?:the [a-z]+ ed(?:i)?tion|from [a-z]+ (?:19|20)\d{2}|piano version|[钢鋼]琴版|氛[围圍]版)$/u.test(label) ? label.replace(/edtion$/, 'edition') : ''
 })
 
@@ -1881,6 +1893,8 @@ function soloReissue(song, candidate) {
     if (spelling?.length >= 8 && literal(candidate.name) === spelling + (kana[2] ? '...' : '')) return true
   }
   const label = arrangement(candidate.name)
+  if (datedStudio.test(label)) return difference <= 2500 && base.length >= 3 && candidate.album?.name &&
+    literal(candidate.name) === base + ' - ' + label
   return /^(?:[钢鋼]琴版|氛[围圍]版)$/u.test(label) && difference <= 18000 &&
     base.length >= 3 && base === literal(songAlbum(song)) &&
     literal(candidate.name) === base + ' - ' + label && literal(candidate.album.name) === base + ' (' + label + ')'
@@ -1959,6 +1973,12 @@ function rankAlternates(song, candidates, manual, artistManual, evaluate, record
     }
   }
   const primaryNames = primaryArtistNames(song, { manual: artistManual })
+  // A close studio re-recording remains an alternate. Prefer it to an
+  // unmarked cut outside the strict duration window, never to the original.
+  function versionRank(match) {
+    if (!match.versionMismatch) return match.difference <= 18000 ? 0 : 2
+    return datedStudio.test(arrangement(match.candidate.name)) && soloReissue(song, match.candidate) ? 1 : 3
+  }
   let titles
   const ranked = candidates.filter(playable)
     .filter(candidate => literalNames(candidate.artists[0].name).some(name => primaryNames.includes(name)))
@@ -1968,7 +1988,7 @@ function rankAlternates(song, candidates, manual, artistManual, evaluate, record
     .map(candidate => ({ candidate, ...evaluate(candidate) }))
     .filter(match => !match.backingConflict && !match.creditConflict && !match.medleyConflict && !match.partConflict &&
       !match.rejectionReasons.includes('artist-identity') && !match.rejectionReasons.includes('unconfirmed-performer'))
-    .sort((a, b) => Number(a.versionMismatch) - Number(b.versionMismatch) ||
+    .sort((a, b) => versionRank(a) - versionRank(b) ||
       a.difference - b.difference || b.albumSimilarity - a.albumSimilarity ||
       String(a.candidate.id).localeCompare(String(b.candidate.id)))
   const best = ranked[0]
@@ -2034,7 +2054,7 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
   const metadataEvidence = recording?.alternate || songTitles(song).length !== originalTitles.length
     ? { scores: new WeakMap() } : fullEvidence
   const evaluate = (candidate, manual = true) => {
-    if (targetId && candidate.id === targetId) manual = true
+    if (candidate.id && (candidate.id === targetId || candidate.id === recording?.compilation?.id)) manual = true
     if (singleArtist && candidate.name === single && candidate.album?.name === single &&
       candidate.is_playable === true && candidate.artists?.length === 1 &&
       singleArtist === artistKey(candidate.artists[0].name)) manual = true
@@ -2093,7 +2113,8 @@ export async function findTrackMatch(song, searchTracks, diagnostics = null, { a
       }
       // Search and album results must meet the same requirements as a live
       // direct lookup. A stale ID alone cannot validate a recording.
-      const isTarget = candidate.id && (candidate.id === targetId || candidate.id === recording?.alternate?.id)
+      const isTarget = candidate.id && (candidate.id === targetId || candidate.id === recording?.alternate?.id ||
+        candidate.id === recording?.compilation?.id)
       const secondary = editions.find(e => e.id === candidate.id)
       if ((isTarget && !reviewedCandidate(song, candidate)) || (secondary && !validSecondary(secondary, candidate))) {
         if (candidates.delete(candidate.id)) rankings.clear()
