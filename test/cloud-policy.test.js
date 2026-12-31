@@ -209,32 +209,43 @@ test('06:04 compares the entire prior batch and uses a single refreshed response
   assert.equal(f.calls.length, 4)
 })
 
-test('early check requires yesterday in the configured timezone and a complete, same-playlist report', async () => {
+test('early check requires yesterday in the configured timezone and a complete, same-playlist report', async t => {
+  // The cloud gate and SyncService both read the clock. UTC is still Dec 31.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-01T05:59:59+08:00') })
+  const f = withYesterday(fixture(), '2026-12-31')
+  assert.equal((await runCloudSync(f.sync, { recoveryOnly: true })).reason, 'before-daily-window')
+  assert.deepEqual(f.calls, [])
+
+  t.mock.timers.tick(1000)
   for (const changes of [{ sourceCount: 4 }, { unmatched: [{}] }, { playlistId: 'other' }, { ok: false }, { date: '2026-12-29' }]) {
-    const f = withYesterday(fixture(), '2026-12-31')
-    Object.assign(f.store.state.sync.lastSuccessfulRun, changes)
-    const run = await runCloudSync(f.sync, { scheduledTrigger: true }, new Date('2026-12-31T22:00:00Z'))
+    const invalid = withYesterday(fixture(), '2026-12-31')
+    Object.assign(invalid.store.state.sync.lastSuccessfulRun, changes)
+    const run = await runCloudSync(invalid.sync, { scheduledTrigger: true })
     assert.equal(run.reason, 'before-daily-window')
-    assert.deepEqual(f.calls, [])
+    assert.deepEqual(invalid.calls, [])
   }
-  const f = withYesterday(fixture(), '2026-12-30')
-  assert.equal((await runCloudSync(f.sync, { recoveryOnly: true }, new Date('2026-12-31T22:04:00Z'))).reason, 'before-daily-window')
-  withYesterday(f, '2026-12-31')
-  assert.equal((await runCloudSync(f.sync, { recoveryOnly: true }, new Date('2026-12-31T21:59:59Z'))).reason, 'before-daily-window')
   f.sync.getRecommendations = async () => [{ id: 11, name: 'Same' }]
-  assert.equal((await runCloudSync(f.sync, { scheduledTrigger: true }, new Date('2026-12-31T22:00:00Z'))).reason, 'source-unchanged')
+  const run = await runCloudSync(f.sync, { scheduledTrigger: true })
+  assert.equal(run.reason, 'source-unchanged')
+  assert.equal(run.date, '2027-01-01')
+  assert.deepEqual(f.calls, [])
+
+  t.mock.timers.tick(4 * 60_000)
+  const stale = withYesterday(fixture(), '2026-12-30')
+  assert.equal((await runCloudSync(stale.sync, { recoveryOnly: true })).reason, 'before-daily-window')
+  assert.deepEqual(stale.calls, [])
 })
 
-test('source verification fails closed on malformed new IDs, and active cooldown precedes the source read', async () => {
+test('source verification fails closed on malformed new IDs, and active cooldown precedes the source read', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-15T06:04:00+08:00') })
   const f = withYesterday(fixture(), '2026-12-14')
-  const now = new Date('2026-12-14T22:04:00Z')
-  f.store.state.spotify.retryAfterUntil = now.getTime() + 1
-  assert.equal((await runCloudSync(f.sync, { scheduledTrigger: true }, now)).reason, 'provider-cooldown')
+  f.store.state.spotify.retryAfterUntil = Date.now() + 1
+  assert.equal((await runCloudSync(f.sync, { scheduledTrigger: true })).reason, 'provider-cooldown')
   assert.deepEqual(f.calls, [])
   delete f.store.state.spotify.retryAfterUntil
   const original = f.sync.getRecommendations
   f.sync.getRecommendations = async () => (await original()).map(song => ({ ...song, id: null }))
-  await assert.rejects(runCloudSync(f.sync, { scheduledTrigger: true }, now), /Invalid NetEase recommendation IDs/)
+  await assert.rejects(runCloudSync(f.sync, { scheduledTrigger: true }), /Invalid NetEase recommendation IDs/)
   assert.deepEqual(f.calls, ['netease'])
   assert.equal(f.store.state.sync.lastSyncedDate, '2026-12-14')
 })
